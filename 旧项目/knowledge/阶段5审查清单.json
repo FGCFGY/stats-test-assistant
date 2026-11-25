@@ -1,0 +1,75 @@
+{
+  "schema_version": "stage5.review_checklist.v1",
+  "items": [
+    {
+      "id": "S1",
+      "name": "规格一致性",
+      "severity": "blocker",
+      "check": "方法必须回答任务卡里的问题；方法族必须与稀疏档匹配（dense 用 dense_four_tests 或 other，sparse 用 sparse_permutation 或 other）；不得越界到 MCAR/MAR/MNAR、列间层、目标层、填充删除。",
+      "fail_example": "dense 列却用 sparse_permutation；方法卡开始讨论 MCAR。"
+    },
+    {
+      "id": "F1",
+      "name": "K/E 与箱数",
+      "severity": "blocker",
+      "check": "dense 列：K ≤ min(k_cap, m // min_expected) 且 E = m/K ≥ min_expected；sparse 列：可以不分箱，若分箱也必须满足同一约束。K 必须按列单独定。",
+      "fail_example": "m=3828 却取 K=1000，E=3.828；或两列共用同一个 K。"
+    },
+    {
+      "id": "F2",
+      "name": "p 与方差定义",
+      "severity": "blocker",
+      "check": "位置层卡方的 p 必须定义为缺失率 m/n，不是 1/K；卡方方差必须用 Var=E(1−p)，不是 E；df=K−1。",
+      "fail_example": "math_form 写 p=1/K；卡方分母写 E。"
+    },
+    {
+      "id": "F3",
+      "name": "置换 p 值",
+      "severity": "blocker",
+      "check": "置换 p 值必须是 (#(统计量_sim ≥ 统计量_obs) + 1) / (B + 1)，分子分母都 +1；置换必须复用同一套箱边界。",
+      "fail_example": "p=#(sim≥obs)/B；观测和置换用了不同箱边界。"
+    },
+    {
+      "id": "A1",
+      "name": "假设自检",
+      "severity": "blocker",
+      "check": "H0 写清；dense 列 m≥30 且 E≥10；sparse 列 10≤m<30；只统计原生缺失，0/-1/96/98 不算缺失；不得把位置层通过当成 MCAR。",
+      "fail_example": "m=20 仍用卡方分箱；把 0 当成缺失。"
+    },
+    {
+      "id": "R1",
+      "name": "行序语义",
+      "severity": "blocker",
+      "check": "行序语义为 unknown/random 时，row_order_used 必须 false，游程统计量只能记录、不得进入结论；行序有意义时才可解释为块状成串。",
+      "fail_example": "unknown 却在结论里写“游程显著”。"
+    },
+    {
+      "id": "O1",
+      "name": "输出字段",
+      "severity": "blocker",
+      "check": "dense 卡至少包含 p_perm、p_chi、ks_d、n、m、k、e、conclusion；sparse 卡至少包含 p_perm、longest_block、n、m、conclusion；字段类型必须与定义一致。",
+      "fail_example": "缺 p_perm 或 conclusion；p 值字段写成字符串。"
+    },
+    {
+      "id": "C1",
+      "name": "结论措辞",
+      "severity": "blocker",
+      "check": "只允许两种结论：显著→可排除行序/批次效应，也就排除了逐格随机丢失；不显著→未发现行序效应，但 MCAR 仍可能被别的变量推翻。禁止写“证明是 MCAR”“确认是 MNAR”。",
+      "fail_example": "结论写“证明数据是 MCAR”。"
+    },
+    {
+      "id": "K1",
+      "name": "引用与偏离",
+      "severity": "warning",
+      "check": "knowledge_refs 至少一条，能追溯到注入的知识块；偏离知识或偏离推荐档时，deviations 必须写 source / reason / impact；method_family=other 必须有偏离说明。",
+      "fail_example": "用了知识外方法但没有 deviations。"
+    },
+    {
+      "id": "B1",
+      "name": "边界防御",
+      "severity": "warning",
+      "check": "脚本要求必须覆盖 m=0、全缺失、单箱、K≤0、除零、置换次数 B、随机种子；输出 p 值必须在 [0,1]。",
+      "fail_example": "没有处理 m=0；置换次数没写。"
+    }
+  ]
+}

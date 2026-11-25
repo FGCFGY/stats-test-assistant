@@ -1,0 +1,492 @@
+{
+  "schemaVersion": "1.0",
+  "skillProvenance": {
+    "name": "solo-design",
+    "version": "2026.10.13.09.48.16",
+    "version_source": "skill-release-manifest.json",
+    "read_status": "ok",
+    "schema_version": "1.0",
+    "release": "canonical-image-node-append-plugin-0.1.3"
+  },
+  "designSource": {
+    "operatingMode": "free-explore",
+    "brandPrefix": "eda",
+    "cssFilePath": "colors_and_type.css",
+    "libraryIdentity": null,
+    "iconAssets": null
+  },
+  "project": {
+    "resolvedLane": "free_exploration",
+    "operatingMode": "free-explore",
+    "deviceType": "desktop",
+    "intentProfile": {
+      "caseFamily": "free_exploration",
+      "surface": "page",
+      "complexity": "simple-free-fast",
+      "routingReason": "无 Design Library、无 1:1 还原目标、单页桌面端工作台界面，满足 free-fast 守卫条件。",
+      "routeCard": {
+        "mode": "free-explore",
+        "surface": "page",
+        "deviceType": "desktop",
+        "complexity": "single page, 6 major sections, no persistent states, no charts",
+        "imagesNeeded": false,
+        "generationTreeNeeded": false,
+        "validationLevel": "smoke"
+      }
+    },
+    "selectedIntentWorkflowRead": true,
+    "contextRequirementsLoaded": [
+      {
+        "path": "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+        "readStatus": "loaded",
+        "bodyRead": true,
+        "recordedAt": "2026-11-21T00:00:00.000Z"
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+        "readStatus": "loaded",
+        "bodyRead": true,
+        "recordedAt": "2026-11-21T00:00:00.000Z"
+      },
+      {
+        "path": "delivery-quality/page-rendering-quality-gate.md",
+        "readStatus": "loaded",
+        "bodyRead": true,
+        "recordedAt": "2026-11-21T00:00:00.000Z"
+      },
+      {
+        "path": "delivery-quality/design-artifact-validation.md",
+        "readStatus": "loaded",
+        "bodyRead": true,
+        "recordedAt": "2026-11-21T00:00:00.000Z"
+      },
+      {
+        "path": "delivery-quality/delivery-evidence-contract.md",
+        "readStatus": "loaded",
+        "bodyRead": true,
+        "recordedAt": "2026-11-21T00:00:00.000Z"
+      },
+      {
+        "path": "visual-experience/visual-experience-guidelines.md",
+        "readStatus": "loaded",
+        "bodyRead": true,
+        "recordedAt": "2026-11-21T00:00:00.000Z"
+      }
+    ],
+    "contextReadScope": {
+      "mainAgent": {
+        "forbiddenReads": [
+          "other intent-workflows/**",
+          "Sub-Agent implementation files before dispatch"
+        ]
+      },
+      "pageSubAgent": {
+        "allowedReads": [
+          "current lane page runtime guide",
+          "current lane dispatch contract excerpt",
+          "current Page Packet",
+          "supplementaryReads[] only"
+        ],
+        "forbiddenReads": [
+          "SKILL.md full re-read",
+          "other intent-workflows/**",
+          "full runtime-orchestration-summary.json unless explicitly sliced"
+        ]
+      },
+      "readScopeLedgerWriter": "shared-runtime/deterministic-tooling/build-page-dispatch-manifest.mjs"
+    },
+    "readScopeLedger": [
+      {
+        "actor": "page-sub-agent",
+        "lane": "free_exploration",
+        "path": "intent-workflows/intent-page-free-exploration/free-exploration-page-runtime.md",
+        "reason": "page runtime guide",
+        "scopeClass": "page-runtime",
+        "declaredBeforeRead": true,
+        "recordedAt": "2026-11-21T12:41:44.428Z",
+        "nodeId": "page-eda-workbench",
+        "htmlSrc": "pages/eda-workbench.html"
+      },
+      {
+        "actor": "page-sub-agent",
+        "lane": "free_exploration",
+        "path": "intent-workflows/intent-page-free-exploration/dispatch-contract.md",
+        "reason": "dispatch contract",
+        "scopeClass": "dispatch-contract",
+        "declaredBeforeRead": true,
+        "recordedAt": "2026-11-21T12:41:44.428Z",
+        "nodeId": "page-eda-workbench",
+        "htmlSrc": "pages/eda-workbench.html"
+      }
+    ],
+    "cssPreflightEvidence": {
+      "applies": true,
+      "status": "passed",
+      "command": "node shared-runtime/deterministic-tooling/apply-html-head-contract.mjs <css-path> <preflight-html> --title=\"Preflight\" --lang=zh-CN --prefix=eda",
+      "brandPrefix": "eda",
+      "prefixMode": "standard",
+      "checks": {
+        "themeVars": "present",
+        "semanticTokenFallback": "present",
+        "themeInline": "present",
+        "tailwindCdn": "present",
+        "htmlClass": "present",
+        "semanticMappings": "resolved"
+      },
+      "retryCount": 0,
+      "blockingReason": null
+    },
+    "validationRunDiscipline": {
+      "maxFullValidationRuns": 2,
+      "softWarningsTriggerRepair": false,
+      "blockingRepairMode": "targeted-once",
+      "forbiddenRepairTriggers": [
+        "soft-warning-only",
+        "provenance-warning-only",
+        "style-warning-only"
+      ]
+    },
+    "lowValueCallWatchdog": {
+      "applies": true,
+      "noProgressSignals": [
+        "no_tool_call",
+        "no_artifact_diff",
+        "no_structured_decision"
+      ],
+      "noProgressNextAction": "enter_readiness_or_blocked_summary",
+      "recordedAt": "2026-11-21T00:00:00.000Z"
+    },
+    "styleContinuityAnchors": [
+      "单一品牌主色 #2B7A6B（青绿）承载所有主操作与选中态",
+      "字体栈 Inter + Noto Sans SC，中文标题字重 600、正文 400",
+      "圆角仅 4 / 8 / 16 三档，静态卡片优先描边而非阴影",
+      "表面层级 background #F5F6F4 → card #FFFFFF → line #E2E7E3",
+      "左侧向导栏 + 右侧主工作区的两栏几何"
+    ],
+    "defaultDeliverableVisibility": {
+      "applies": true,
+      "requiredVisibleRegions": [
+        {
+          "htmlSrc": "pages/eda-workbench.html",
+          "selector": "#step-wizard",
+          "label": "六步向导",
+          "source": "user requirement"
+        },
+        {
+          "htmlSrc": "pages/eda-workbench.html",
+          "selector": "#semantics-panel",
+          "label": "当前步骤语义表表单",
+          "source": "user requirement"
+        },
+        {
+          "htmlSrc": "pages/eda-workbench.html",
+          "selector": "#run-panel",
+          "label": "运行前检查与主操作",
+          "source": "user requirement"
+        }
+      ],
+      "hiddenAllowed": []
+    },
+    "dispatchPreflightManifest": [
+      {
+        "recorded_at": "2026-11-21T12:41:44.428Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "FreePagePacket",
+        "laneContract": {
+          "resolvedLane": "free_exploration",
+          "packetType": "FreePagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-page-free-exploration/free-exploration-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-page-free-exploration/dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-page-free-exploration/free-exploration-page-runtime.md",
+        "nodeId": "page-eda-workbench",
+        "htmlSrc": "pages/eda-workbench.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/eda-workbench.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/eda-workbench.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"c:\\Users\\27830\\Desktop\\TRAE_project\\design\\eda-workbench\" --node-id=\"page-eda-workbench\" --html-src=\"pages/eda-workbench.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "c:\\Users\\27830\\Desktop\\TRAE_project\\design\\eda-workbench\\colors_and_type.css",
+        "htmlFilePath": "c:\\Users\\27830\\Desktop\\TRAE_project\\design\\eda-workbench\\pages\\eda-workbench.html",
+        "brandPrefix": "eda",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"C:\\Users\\27830\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"c:\\Users\\27830\\Desktop\\TRAE_project\\design\\eda-workbench\\colors_and_type.css\" \"c:\\Users\\27830\\Desktop\\TRAE_project\\design\\eda-workbench\\pages\\eda-workbench.html\" --title=\"S1 工作台\" --lang=\"zh-CN\" --prefix=\"eda\"",
+        "headFillMode": "skeleton-first",
+        "viewportMode": "document-scroll",
+        "completionSchemaExpected": "compact",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "eda-workbench.design": "d684fd3a3e4a927d20a5c1dbcc8bc5fc4ee06942319c570f368da214a408ffc7"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-page-free-exploration/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      }
+    ],
+    "validationHistory": [
+      {
+        "reportPath": "validation-report.json",
+        "checkedAt": "2026-11-21T12:47:31.392Z",
+        "success": true,
+        "exitCode": 0,
+        "renderBlockingErrorCount": 0,
+        "repairPlanHints": [],
+        "softWarningCount": 1
+      },
+      {
+        "reportPath": "validation-report.json",
+        "reportHash": "5875ced4813ea6034cae645e42db21a7c1e7c97029ddec368b304e223745b98f",
+        "checkedAt": "2026-11-21T12:48:56.596Z",
+        "success": false,
+        "exitCode": 1,
+        "renderBlockingErrorCount": 1,
+        "repairPlanHints": [],
+        "errorSignatures": [
+          {
+            "errorClass": "artifact-readiness",
+            "normalized": "[dispatch-changed-files] pages/eda-workbench.html: controlled file changed after dispatch preflight without mainAgentPostDispatchMutations evidence: eda-workbench.design",
+            "signature": "091e1f3d6d2ed84c934cf3fc6e6f73ded6b473486e69bb450a34084f64ba285b"
+          }
+        ],
+        "terminalState": null
+      },
+      {
+        "reportPath": "validation-report.json",
+        "reportHash": "3a022891f6dc358f223b141e68d6508c61cd6fd67bde3fcdb4dccc347ad100e9",
+        "checkedAt": "2026-11-21T12:50:09.032Z",
+        "success": true,
+        "exitCode": 0,
+        "renderBlockingErrorCount": 0,
+        "repairPlanHints": [],
+        "errorSignatures": [],
+        "terminalState": null
+      }
+    ],
+    "validationRepairLedger": [
+      {
+        "failedReportPath": "validation-report.json",
+        "failedReportHash": "5875ced4813ea6034cae645e42db21a7c1e7c97029ddec368b304e223745b98f",
+        "repairWorkflowReadPath": "intent-workflows/intent-project-mutation/main-agent-repair-workflow.md",
+        "repairStartedAt": "2026-11-21T12:49:33.051Z",
+        "repairEntryStatus": "revalidated-success",
+        "ownerTriage": [
+          {
+            "owner": "main-agent",
+            "errorClass": "artifact-readiness",
+            "affectedFiles": [],
+            "repairScope": "repair_design_registration_or_file_reference_only",
+            "strategy": "read .design and affected file metadata only"
+          }
+        ],
+        "repairPlanHints": [],
+        "repairActions": [
+          {
+            "owner": "main-agent",
+            "errorClass": "artifact-readiness",
+            "affectedFiles": [
+              "eda-workbench.design"
+            ],
+            "action": "record_design_normalization_mutation_evidence",
+            "observedFileHashes": [
+              {
+                "path": "eda-workbench.design",
+                "hash": "51919b6e6ddfca2f7fad4956acfde0d3964d2a63a4e21e83749a28898b2d3936"
+              }
+            ],
+            "preEditFileHashes": [],
+            "postEditFileHashes": [],
+            "repairOwnedFields": [
+              "artifact-readiness"
+            ],
+            "recordedAt": "2026-11-21T12:49:39.476Z",
+            "repairActionTableRequired": true
+          }
+        ],
+        "revalidationReportPath": "validation-report.json",
+        "revalidationReportHash": "3a022891f6dc358f223b141e68d6508c61cd6fd67bde3fcdb4dccc347ad100e9",
+        "revalidationSuccess": true,
+        "blockedReason": null,
+        "revalidationRecordedAt": "2026-11-21T12:50:19.379Z"
+      }
+    ],
+    "validationSnapshot": {
+      "lastReportPath": "validation-report.json",
+      "checkedAt": "2026-11-21T12:47:31.392Z",
+      "success": true,
+      "softWarningCount": 1
+    },
+    "artifactReadinessEvidence": {},
+    "expectedDispatches": [
+      {
+        "nodeId": "page-eda-workbench",
+        "pageId": "page-eda-workbench",
+        "targetPageId": "page-eda-workbench",
+        "htmlSrc": "pages/eda-workbench.html",
+        "packetType": "FreePagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/eda-workbench.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "main agent observed 4 spec reads, 1 css read, 1 glob, 1 head skeleton run, 1 main edit, targeted edits, no extra tool violations",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-11-21T12:49:47.781Z",
+        "source": "record-dispatch-completion.mjs"
+      }
+    ],
+    "mainAgentPostDispatchMutations": [
+      {
+        "path": "eda-workbench.design",
+        "reason": "design tooling normalized node key order and removed unused top-level name/version/description after dispatch preflight",
+        "owner": "main-agent",
+        "recordedAt": "2026-11-21T12:49:47.781Z",
+        "source": "record-dispatch-completion.mjs"
+      }
+    ],
+    "repairEntryEvidence": [
+      {
+        "failedReportPath": "validation-report.json",
+        "failedReportHash": "5875ced4813ea6034cae645e42db21a7c1e7c97029ddec368b304e223745b98f",
+        "repairWorkflowReadPath": "intent-workflows/intent-project-mutation/main-agent-repair-workflow.md",
+        "repairStartedAt": "2026-11-21T12:49:33.051Z",
+        "ledgerIndex": 0,
+        "ownerTriageCount": 1,
+        "repairActionCount": 1,
+        "revalidationReportPath": "validation-report.json",
+        "revalidationReportHash": "3a022891f6dc358f223b141e68d6508c61cd6fd67bde3fcdb4dccc347ad100e9",
+        "revalidationSuccess": true
+      }
+    ]
+  },
+  "pages": [
+    {
+      "nodeId": "page-eda-workbench",
+      "htmlSrc": "pages/eda-workbench.html",
+      "title": "S1 工作台",
+      "deviceType": "desktop",
+      "viewportMode": "document-scroll",
+      "pageType": "task-driven",
+      "writeMode": "SectionPlanThenWrite",
+      "chartsRequired": false,
+      "qualityRisks": [
+        "density",
+        "CJK long labels",
+        "table"
+      ],
+      "sections": [
+        "app-bar",
+        "step-wizard",
+        "page-header",
+        "kpi-strip",
+        "semantics-panel",
+        "run-panel"
+      ],
+      "domIdsRequired": [],
+      "supplementaryReads": [],
+      "assets": [],
+      "allowedWritePaths": [
+        "pages/eda-workbench.html"
+      ],
+      "defaultDeliverableVisibility": {
+        "applies": true,
+        "requiredVisibleRegions": [
+          {
+            "htmlSrc": "pages/eda-workbench.html",
+            "selector": "#step-wizard",
+            "label": "六步向导",
+            "source": "user requirement"
+          },
+          {
+            "htmlSrc": "pages/eda-workbench.html",
+            "selector": "#semantics-panel",
+            "label": "当前步骤语义表表单",
+            "source": "user requirement"
+          },
+          {
+            "htmlSrc": "pages/eda-workbench.html",
+            "selector": "#run-panel",
+            "label": "运行前检查与主操作",
+            "source": "user requirement"
+          }
+        ],
+        "hiddenAllowed": []
+      }
+    }
+  ]
+}

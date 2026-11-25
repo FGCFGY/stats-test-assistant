@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preflight</title>
+    <style id="theme-vars">
+/* EDA 诊断助手 · 设计令牌
+   风格：专业科研工具 / 浅色中性底 / 单一低饱和青绿主色 / 细线分隔 / 轻卡片
+   规则：自由探索模式只允许一个品牌主色（primary），不定义 secondary / accent。 */
+
+:root {
+  /* 语义色（交给 apply-html-head-contract.mjs 映射） */
+  --eda-background: #F5F6F4;
+  --eda-foreground: #1D2421;
+  --eda-card: #FFFFFF;
+  --eda-card-foreground: #1D2421;
+  --eda-popover: #FFFFFF;
+  --eda-popover-foreground: #1D2421;
+  --eda-primary: #2B7A6B;
+  --eda-primary-foreground: #FFFFFF;
+  --eda-muted: #EDF0ED;
+  --eda-muted-foreground: #5C6A64;
+  --eda-border: #E2E7E3;
+  --eda-input: #E2E7E3;
+  --eda-ring: #2B7A6B;
+  --eda-destructive: #B24A4A;
+  --eda-destructive-foreground: #FFFFFF;
+
+  /* 状态色：只用于真实状态与校验，不做装饰 */
+  --eda-state-success: #2F8F5B;
+  --eda-state-warning: #A9761F;
+  --eda-state-error: #B24A4A;
+  --eda-state-info: #3C6E9B;
+
+  /* 主色深浅阶（单色系推导，不做第二个品牌色） */
+  --eda-primary-hover: #23685B;
+  --eda-primary-soft: #E7F1ED;
+  --eda-primary-soft-2: #D9EAE4;
+
+  /* 文本层级 */
+  --eda-ink-2: #5C6A64;
+  --eda-ink-3: #8A9691;
+
+  /* 圆角：仅 4 / 8 / 16 三档 */
+  --eda-radius-sm: 4px;
+  --eda-radius-md: 8px;
+  --eda-radius-lg: 16px;
+
+  /* 阴影：静态卡片仅用极浅阴影，优先用描边 */
+  --eda-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03);
+  --eda-shadow-2: 0 8px 24px -8px rgba(15, 23, 42, 0.18);
+
+  /* 字体 */
+  --eda-font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --eda-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* 间距（8pt 网格） */
+  --eda-s-1: 4px;
+  --eda-s-2: 8px;
+  --eda-s-3: 12px;
+  --eda-s-4: 16px;
+  --eda-s-5: 24px;
+  --eda-s-6: 32px;
+  --eda-s-7: 48px;
+  --eda-s-8: 64px;
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--eda-background);
+    --color-foreground: var(--eda-foreground);
+    --color-card: var(--eda-card);
+    --color-card-foreground: var(--eda-card-foreground);
+    --color-popover: var(--eda-popover);
+    --color-popover-foreground: var(--eda-popover-foreground);
+    --color-primary: var(--eda-primary);
+    --color-primary-foreground: var(--eda-primary-foreground);
+    --color-muted: var(--eda-muted);
+    --color-muted-foreground: var(--eda-muted-foreground);
+    --color-destructive: var(--eda-destructive);
+    --color-destructive-foreground: var(--eda-destructive-foreground);
+    --color-border: var(--eda-border);
+    --color-input: var(--eda-input);
+    --color-ring: var(--eda-ring);
+    --radius-sm: var(--eda-radius-sm);
+    --radius-md: var(--eda-radius-md);
+    --radius-lg: var(--eda-radius-lg);
+  }
+  @layer base {
+    body { background: var(--eda-background); color: var(--eda-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--eda-background); }
+      .text-background { color: var(--eda-background); }
+      .border-background { border-color: var(--eda-background); }
+      .ring-background { --tw-ring-color: var(--eda-background); }
+      .bg-foreground { background-color: var(--eda-foreground); }
+      .text-foreground { color: var(--eda-foreground); }
+      .border-foreground { border-color: var(--eda-foreground); }
+      .ring-foreground { --tw-ring-color: var(--eda-foreground); }
+      .bg-card { background-color: var(--eda-card); }
+      .text-card { color: var(--eda-card); }
+      .border-card { border-color: var(--eda-card); }
+      .ring-card { --tw-ring-color: var(--eda-card); }
+      .bg-card-foreground { background-color: var(--eda-card-foreground); }
+      .text-card-foreground { color: var(--eda-card-foreground); }
+      .border-card-foreground { border-color: var(--eda-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--eda-card-foreground); }
+      .bg-popover { background-color: var(--eda-popover); }
+      .text-popover { color: var(--eda-popover); }
+      .border-popover { border-color: var(--eda-popover); }
+      .ring-popover { --tw-ring-color: var(--eda-popover); }
+      .bg-popover-foreground { background-color: var(--eda-popover-foreground); }
+      .text-popover-foreground { color: var(--eda-popover-foreground); }
+      .border-popover-foreground { border-color: var(--eda-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--eda-popover-foreground); }
+      .bg-primary { background-color: var(--eda-primary); }
+      .text-primary { color: var(--eda-primary); }
+      .border-primary { border-color: var(--eda-primary); }
+      .ring-primary { --tw-ring-color: var(--eda-primary); }
+      .bg-primary-foreground { background-color: var(--eda-primary-foreground); }
+      .text-primary-foreground { color: var(--eda-primary-foreground); }
+      .border-primary-foreground { border-color: var(--eda-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--eda-primary-foreground); }
+      .bg-muted { background-color: var(--eda-muted); }
+      .text-muted { color: var(--eda-muted); }
+      .border-muted { border-color: var(--eda-muted); }
+      .ring-muted { --tw-ring-color: var(--eda-muted); }
+      .bg-muted-foreground { background-color: var(--eda-muted-foreground); }
+      .text-muted-foreground { color: var(--eda-muted-foreground); }
+      .border-muted-foreground { border-color: var(--eda-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--eda-muted-foreground); }
+      .bg-destructive { background-color: var(--eda-destructive); }
+      .text-destructive { color: var(--eda-destructive); }
+      .border-destructive { border-color: var(--eda-destructive); }
+      .ring-destructive { --tw-ring-color: var(--eda-destructive); }
+      .bg-destructive-foreground { background-color: var(--eda-destructive-foreground); }
+      .text-destructive-foreground { color: var(--eda-destructive-foreground); }
+      .border-destructive-foreground { border-color: var(--eda-destructive-foreground); }
+      .ring-destructive-foreground { --tw-ring-color: var(--eda-destructive-foreground); }
+      .bg-border { background-color: var(--eda-border); }
+      .text-border { color: var(--eda-border); }
+      .border-border { border-color: var(--eda-border); }
+      .ring-border { --tw-ring-color: var(--eda-border); }
+      .bg-input { background-color: var(--eda-input); }
+      .text-input { color: var(--eda-input); }
+      .border-input { border-color: var(--eda-input); }
+      .ring-input { --tw-ring-color: var(--eda-input); }
+      .bg-ring { background-color: var(--eda-ring); }
+      .text-ring { color: var(--eda-ring); }
+      .border-ring { border-color: var(--eda-ring); }
+      .ring-ring { --tw-ring-color: var(--eda-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

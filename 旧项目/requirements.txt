@@ -1,0 +1,6 @@
+# 入口骨架依赖（按需逐步补充）
+pandas>=2.0
+numpy>=1.24
+streamlit>=1.30
+jsonschema>=4.0
+matplotlib>=3.7

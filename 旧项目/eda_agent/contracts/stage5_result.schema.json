@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stage5_result.schema.json",
+  "title": "阶段 5 · agent2 脚本输出",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "ok",
+    "column",
+    "method_family",
+    "n",
+    "m",
+    "k",
+    "e",
+    "seed",
+    "tests",
+    "effect_size",
+    "hot_bin",
+    "hot_range",
+    "error"
+  ],
+  "properties": {
+    "schema_version": {"const": "stage5.result.v1"},
+    "ok": {"type": "boolean"},
+    "column": {"type": "string", "minLength": 1},
+    "method_family": {"type": "string", "minLength": 1},
+    "n": {"type": "integer", "minimum": 0},
+    "m": {"type": "integer", "minimum": 0},
+    "k": {"type": ["integer", "null"], "minimum": 1},
+    "e": {"type": ["number", "null"], "minimum": 0},
+    "seed": {"type": "integer"},
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "statistic", "p_value", "extra"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "statistic": {"type": ["number", "null"]},
+          "p_value": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "extra": {"type": "object"}
+        }
+      }
+    },
+    "effect_size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "value": {"type": ["number", "null"]}
+      }
+    },
+    "hot_bin": {"type": ["integer", "string", "null"]},
+    "hot_range": {
+      "type": ["array", "null"],
+      "items": {"type": "integer"}
+    },
+    "error": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"type": "string"},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

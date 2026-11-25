@@ -1,0 +1,33 @@
+{
+  "data": [
+    {
+      "id": "page-eda-workbench",
+      "title": "S1 工作台",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1795264877266,
+      "canvasData": {
+        "x": -156,
+        "y": 576,
+        "group": 0,
+        "deviceType": "freeSize",
+        "windowSize": {
+          "width": 1440,
+          "height": 902
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/eda-workbench.html",
+        "interactions": []
+      }
+    }
+  ],
+  "config": {
+    "autoLayout": false,
+    "deviceType": "desktop",
+    "projectName": "EDA 诊断助手工作台",
+    "designLibrary": null,
+    "visualEditorEnabled": false,
+    "showEdge": true
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": "stage6.rules.v1",
+  "说明": "阶段 6 单变量分析的判定阈值。所有阈值只在这里维护，代码不写死。",
+  "type": {
+    "discrete_max_nunique": 20,
+    "id_min_unique_ratio": 0.95,
+    "id_min_nunique": 50,
+    "categorical_top_n": 10
+  },
+  "pseudo": {
+    "max_nunique": 100,
+    "tail_multiple": 10,
+    "gap_iqr_factor": 3.0,
+    "gap_scale_ratio": 0.01,
+    "cluster_share_min": 0.05,
+    "cluster_distance_iqr": 1.5,
+    "one_witness_max": 1,
+    "two_witness_max": 2
+  },
+  "domain": {
+    "sentinel_codes": {
+      "逾期类": [96, 98]
+    },
+    "family_upper": {
+      "逾期类": 24
+    }
+  },
+  "lower_pile": {
+    "min_share": 0.01,
+    "min_count": 30,
+    "peak_ratio": 5.0,
+    "tail_n": 10
+  },
+  "limits": {
+    "max_categories_listed": 50,
+    "chart_columns": 2,
+    "chart_dpi": 120
+  }
+}

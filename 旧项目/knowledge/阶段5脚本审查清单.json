@@ -1,0 +1,47 @@
+{
+  "schema_version": "stage5.script_review_checklist.v1",
+  "items": [
+    {
+      "id": "SC1",
+      "name": "规格一致性",
+      "severity": "blocker",
+      "check": "脚本必须实现方法卡的检验组合、K 和输出字段；method_family 作为输入原样写入结果即可，不要求代码中出现字面量；不得换方法、不得少跑检验。",
+      "fail_example": "方法卡要求四检验，脚本只跑卡方。"
+    },
+    {
+      "id": "SC2",
+      "name": "输入契约",
+      "severity": "blocker",
+      "check": "只从环境变量 STAGE5_INPUT 读取 data_path / column / k / seed / output_path / min_expected / n_perm / method_family；不得硬编码列名或路径。",
+      "fail_example": "脚本写死 MonthlyIncome 或 ../../v1.csv。"
+    },
+    {
+      "id": "SC3",
+      "name": "输出契约",
+      "severity": "blocker",
+      "check": "只写一个 JSON 到 output_path，schema_version=stage5.result.v1；ok / tests / effect_size / conclusion / error 齐全。",
+      "fail_example": "输出 CSV；缺少 error 字段；写到别处。"
+    },
+    {
+      "id": "SC4",
+      "name": "公式正确性",
+      "severity": "blocker",
+      "check": "p=m/n；卡方 Var=E(1-p)、df=K-1；置换 p=(#(sim≥obs)+1)/(B+1)；观测与置换使用同一套箱边界。KS 的均匀参考 CDF 允许 x/n 或 (x-1)/(n-1)；KS 可用独立置换，不要求复用 max|z| 的样本。",
+      "fail_example": "p=1/K；置换 p 不 +1；观测和置换箱边界不同。"
+    },
+    {
+      "id": "SC5",
+      "name": "边界防御",
+      "severity": "blocker",
+      "check": "m=0 / 全缺失 / 单箱 / K≤0 / 除零都有显式处理；m=0/全缺失/K≤0 写 error JSON 并非零退出；单箱（K=1）跳过卡方但继续 max|z|/KS/游程，不整体失败；K>m 或 K>n 不得静默改参，写 error；p 值断言在 [0,1]；若 output_path 本身不可写，允许无法写 error JSON，但必须非零退出。dense 输入 k 一定非空；k=None 只用于 sparse，dense 脚本对 k=None 的推导或报错不算 blocker。k 远小于 n 时，等宽 edges 的舍入不构成 blocker；只有 k 接近 n 或 edges 出现非递增/空箱时才阻断。",
+      "fail_example": "m=0 时除零崩溃；异常只打印 traceback。"
+    },
+    {
+      "id": "SC6",
+      "name": "安全与可复现",
+      "severity": "blocker",
+      "check": "只 import 白名单；禁止网络、subprocess、eval/exec；只读 data_path，禁止写回数据文件；seed 与 n_perm 落进结果。",
+      "fail_example": "import requests；把 v1 写回磁盘；seed 没落盘。"
+    }
+  ]
+}
