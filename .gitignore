@@ -8,5 +8,5 @@ output/
 .trae-html-share-packages/
 旧项目_归档_*/
 .edge-profile/
-design/**/.preflight/
+design/
 
