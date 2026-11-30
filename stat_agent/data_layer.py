@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -16,12 +17,15 @@ from .models import (
     AnalysisContext,
     ColumnProfile,
     IndependenceSignals,
+    PreprocessConfig,
     SampleFlow,
     SentinelConfig,
     TargetInfo,
 )
 
 ENCODINGS = ("utf-8-sig", "gbk", "utf-8")
+# TODO: v0.2 迁移全部完成后改为 "v0.2"
+DATA_RULES_VERSION = "v0.2-draft"
 _POSITIVE_WORDS = {
     "1", "yes", "y", "true", "t", "bad", "default", "positive", "event",
     "是", "阳性", "违约", "坏", "坏客户", "发生",
@@ -81,6 +85,24 @@ def fingerprint_file(path: str | Path) -> str:
     return digest.hexdigest()[:12]
 
 
+def compute_dataset_instance_id(
+    raw_fingerprint: str,
+    preprocess_config: PreprocessConfig,
+    data_rules_version: str = DATA_RULES_VERSION,
+) -> str:
+    """A 的数据实例 ID：原始数据 + 规范化 A 配置 + 数据规则版本。"""
+    payload = json.dumps(
+        {
+            "raw_fingerprint": raw_fingerprint,
+            "preprocess_config": preprocess_config.normalized(),
+            "data_rules_version": data_rules_version,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
 def _numeric_series(series: pd.Series) -> pd.Series:
     if pd.api.types.is_numeric_dtype(series):
         return pd.to_numeric(series, errors="coerce")
@@ -91,14 +113,24 @@ def _numeric_series(series: pd.Series) -> pd.Series:
 
 
 def _is_datetime_candidate(series: pd.Series, name: str) -> bool:
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return True
+    # 数值列不可能是日期：pd.to_datetime 会把整数当成 epoch 纳秒，
+    # 导致 NumberOfTime30-59DaysPastDueNotWorse 这类计数列被误判为日期。
+    if pd.api.types.is_numeric_dtype(series):
+        return False
     lower = name.lower()
-    if not (pd.api.types.is_datetime64_any_dtype(series) or any(h in lower for h in _TIME_HINTS)):
+    if not any(h in lower for h in _TIME_HINTS):
         return False
     non_null = series.dropna()
     if non_null.empty:
         return False
     parsed = pd.to_datetime(non_null, errors="coerce")
-    return parsed.notna().sum() / len(non_null) >= 0.9
+    if parsed.notna().sum() / len(non_null) < 0.9:
+        return False
+    years = parsed.dt.year
+    plausible = (years >= 1900) & (years <= 2100)
+    return bool(plausible.mean() >= 0.9)
 
 
 def _is_id_name(lower: str) -> bool:
@@ -171,7 +203,13 @@ def _sentinel_hits(series: pd.Series, codes: tuple) -> dict[str, int]:
     return hits
 
 
-def profile_column(series: pd.Series, name: str, sentinel_config: SentinelConfig) -> ColumnProfile:
+def profile_column(
+    series: pd.Series,
+    name: str,
+    sentinel_config: SentinelConfig,
+    type_override: str | None = None,
+    type_source: str = "rule",
+) -> ColumnProfile:
     n_total = len(series)
     non_null = series.dropna()
     n_missing = int(series.isna().sum())
@@ -181,7 +219,8 @@ def profile_column(series: pd.Series, name: str, sentinel_config: SentinelConfig
     values = numeric.dropna()
     integer_valued = bool(np.allclose(values, np.round(values))) if len(values) else False
 
-    inferred = infer_type(series, name)
+    auto_type = infer_type(series, name)
+    inferred = type_override or auto_type
     top_values: list[dict] = []
     if inferred in {"categorical", "binary", "count", "ordinal"}:
         counts = non_null.astype(str).value_counts().head(5)
@@ -201,7 +240,8 @@ def profile_column(series: pd.Series, name: str, sentinel_config: SentinelConfig
         name=str(name),
         dtype_raw=str(series.dtype),
         inferred_type=inferred,
-        user_override_type=None,
+        auto_type=auto_type,
+        user_override_type=type_override,
         n_non_null=int(len(non_null)),
         n_missing=n_missing,
         missing_rate=round(n_missing / n_total, 6) if n_total else 0.0,
@@ -218,6 +258,7 @@ def profile_column(series: pd.Series, name: str, sentinel_config: SentinelConfig
         sd=float(values.std(ddof=1)) if len(values) > 1 else None,
         top_values=top_values,
         sentinel_hits=_sentinel_hits(series, sentinel_config.codes_for(str(name))),
+        type_source=type_source if type_override else "rule",
         warnings=warnings,
     )
 
@@ -226,6 +267,17 @@ def _match_value(values: list, wanted: Any) -> Any:
     for value in values:
         if value == wanted:
             return value
+    try:
+        wanted_number = float(wanted)
+    except (TypeError, ValueError):
+        wanted_number = None
+    if wanted_number is not None:
+        for value in values:
+            try:
+                if float(value) == wanted_number:
+                    return value
+            except (TypeError, ValueError):
+                continue
     for value in values:
         if str(value).strip() == str(wanted).strip():
             return value
@@ -288,24 +340,103 @@ def group_candidates(columns: list[ColumnProfile]) -> list[dict]:
     return result
 
 
+_TARGET_NAME_HINTS = ("target", "label", "status", "default", "risk", "churn", "outcome")
+
+
+def default_target_column(df: pd.DataFrame) -> str:
+    """选一个默认目标：优先列名提示，其次第一个二分类列。"""
+    candidates = [
+        str(col) for col in df.columns
+        if df[col].dropna().nunique() == 2
+    ]
+    if not candidates:
+        raise DataLayerError("没有找到二分类目标列。本期只支持二分类目标。")
+    for col in candidates:
+        lowered = col.lower()
+        if any(hint in lowered for hint in _TARGET_NAME_HINTS):
+            return col
+    return candidates[0]
+
+
 def build_context(
     df: pd.DataFrame,
     path: str | Path,
-    target: str,
-    positive: Any | None,
-    sentinel_config: SentinelConfig,
+    target: str | None = None,
+    positive: Any | None = None,
+    sentinel_config: SentinelConfig | None = None,
+    target_confirmed: bool | None = None,
+    type_overrides: dict[str, str] | None = None,
+    type_override_sources: dict[str, str] | None = None,
+    dedup_mode: str = "keep",
+    duplicate_id_column: str | None = None,
+    excluded_duplicates: int = 0,
+    n_total_raw: int | None = None,
 ) -> AnalysisContext:
+    config = sentinel_config or SentinelConfig()
+    if target is None:
+        target = default_target_column(df)
+        if target_confirmed is None:
+            target_confirmed = False
+    elif target_confirmed is None:
+        target_confirmed = True
+
     target_info = build_target(df, target, positive)
-    columns = [profile_column(df[col], str(col), sentinel_config) for col in df.columns]
+    overrides = type_overrides or {}
+    sources = type_override_sources or {}
+    columns = [
+        profile_column(
+            df[col], str(col), config,
+            overrides.get(str(col)),
+            sources.get(str(col), "user"),
+        )
+        for col in df.columns
+    ]
+    fingerprint = fingerprint_file(path)
+    normalized_mode = "drop" if str(dedup_mode) in ("drop", "剔除重复行") else "keep"
+    normalized_id = (
+        None
+        if duplicate_id_column is None or str(duplicate_id_column).startswith("无 ID 列")
+        else str(duplicate_id_column)
+    )
+    normalized_overrides = {
+        str(key): (
+            []
+            if value in (None, "none", "None", [], ())
+            else ([value] if isinstance(value, (str, int, float)) else list(value))
+        )
+        for key, value in config.overrides.items()
+    }
+    preprocess_config = PreprocessConfig(
+        target=target_info.column,
+        positive=target_info.positive_value,
+        type_overrides={
+            str(key): str(value) for key, value in overrides.items() if value
+        },
+        dedup_mode=normalized_mode,
+        duplicate_id_column=normalized_id,
+        sentinel_enabled=bool(config.enabled),
+        sentinel_codes=tuple(config.global_codes),
+        sentinel_overrides=normalized_overrides,
+    )
     return AnalysisContext(
-        data_fingerprint=fingerprint_file(path),
+        data_fingerprint=fingerprint,
         file_name=Path(path).name,
         n_total=int(len(df)),
         n_columns=int(df.shape[1]),
         target=target_info,
         columns=columns,
         group_candidates=group_candidates(columns),
-        sentinel_config=sentinel_config,
+        sentinel_config=config,
+        target_confirmed=bool(target_confirmed),
+        type_override_sources={
+            name: sources.get(name, "user") for name in overrides
+        },
+        data_rules_version=DATA_RULES_VERSION,
+        preprocess_config=preprocess_config,
+        dataset_instance_id=compute_dataset_instance_id(fingerprint, preprocess_config),
+        n_total_raw=int(n_total_raw if n_total_raw is not None else len(df)),
+        n_after_a=int(len(df)),
+        excluded_duplicates=int(excluded_duplicates),
     )
 
 
@@ -317,46 +448,132 @@ def _sentinel_mask(series: pd.Series, codes: tuple) -> pd.Series:
     return mask.fillna(False)
 
 
+def apply_sentinel_to_missing(
+    df: pd.DataFrame,
+    sentinel_config: SentinelConfig,
+    columns: list[str] | None = None,
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """A 阶段：把指定列的哨兵码转成 NaN，返回副本和每列转换数。
+
+    不修改原始 DataFrame；目标列 / 分组列默认由调用方排除。
+    """
+    result = df.copy()
+    counts: dict[str, int] = {}
+    selected = columns if columns is not None else list(df.columns)
+    for column in selected:
+        if column not in result.columns:
+            continue
+        codes = sentinel_config.codes_for(column)
+        if not codes:
+            counts[column] = 0
+            continue
+        mask = _sentinel_mask(result[column], codes)
+        count = int(mask.sum())
+        counts[column] = count
+        if count:
+            result.loc[mask, column] = np.nan
+    return result, counts
+
+
+def resolve_group_pair(
+    df: pd.DataFrame,
+    target: str,
+    group: str,
+    context: AnalysisContext,
+) -> tuple[Any, Any, str, str]:
+    """解析两组的实际值和标签；目标列作分组时用正类/负类。"""
+    if group == target:
+        return (
+            context.target.positive_value,
+            context.target.negative_value,
+            context.target.positive_label,
+            context.target.negative_label,
+        )
+    values = sorted(df[group].dropna().unique().tolist(), key=lambda value: str(value))
+    if len(values) != 2:
+        raise ValueError(f"分组列 {group} 需要恰好 2 个水平，当前 {len(values)} 个。")
+    return values[0], values[1], str(values[0]), str(values[1])
+
+
+def analysis_mask(
+    df: pd.DataFrame,
+    target: str,
+    group: str,
+    variable: str,
+    sentinel_config: SentinelConfig,
+) -> pd.Series:
+    """统一的 complete-case 掩码；任务卡和面板不得各自重算。"""
+    mask = df[target].notna() & df[variable].notna()
+    if group != target:
+        mask &= df[group].notna()
+    mask &= ~_sentinel_mask(df[variable], sentinel_config.codes_for(variable))
+    return mask.fillna(False)
+
+
 def build_sample_flow(
     df: pd.DataFrame,
     target: str,
     group: str,
     variable: str,
     sentinel_config: SentinelConfig,
+    n_total_raw: int | None = None,
+    dedup_mode: str = "keep",
+    duplicate_id_column: str | None = None,
+    excluded_duplicates: int = 0,
 ) -> SampleFlow:
     n_total = int(len(df))
-    target_missing = df[target].isna()
+    a_df, sentinel_converted = apply_sentinel_to_missing(
+        df, sentinel_config, [variable]
+    )
+    target_missing = a_df[target].isna()
     if group == target:
-        group_missing = pd.Series(False, index=df.index)
-        group_labels = df[target]
+        group_missing = pd.Series(False, index=a_df.index)
+        group_labels = a_df[target]
     else:
-        group_missing = df[group].isna() & ~target_missing
-        group_labels = df[group]
-    variable_missing = df[variable].isna() & ~target_missing & ~group_missing
+        group_missing = a_df[group].isna() & ~target_missing
+        group_labels = a_df[group]
+    native_missing_mask = df[variable].isna() & ~target_missing & ~group_missing
     variable_sentinel = (
         _sentinel_mask(df[variable], sentinel_config.codes_for(variable))
-        & ~target_missing & ~group_missing & ~variable_missing
+        & ~target_missing & ~group_missing & ~native_missing_mask
     )
-    analysis_mask = ~target_missing & ~group_missing & ~variable_missing & ~variable_sentinel
+    analysis_keep = analysis_mask(a_df, target, group, variable, sentinel_config)
 
-    group_n_series = group_labels[analysis_mask].astype(str).value_counts()
+    group_n_series = group_labels[analysis_keep].astype(str).value_counts()
     group_n = {str(key): int(value) for key, value in group_n_series.items()}
+
+    native_missing = int(native_missing_mask.sum())
+    sentinel_missing = int(variable_sentinel.sum())
+    normalized_mode = "drop" if str(dedup_mode) in ("drop", "剔除重复行") else "keep"
+    normalized_id = (
+        None
+        if duplicate_id_column is None or str(duplicate_id_column).startswith("无 ID 列")
+        else str(duplicate_id_column)
+    )
 
     return SampleFlow(
         n_total=n_total,
         excluded_target_missing=int(target_missing.sum()),
         excluded_group_missing=int(group_missing.sum()),
-        excluded_variable_missing=int(variable_missing.sum()),
-        excluded_sentinel=int(variable_sentinel.sum()),
-        n_analysis=int(analysis_mask.sum()),
+        excluded_variable_missing=native_missing,
+        excluded_sentinel=sentinel_missing,
+        n_analysis=int(analysis_keep.sum()),
         group_n=group_n,
         missing_rates={
             "group": round(float(group_missing.sum()) / n_total, 6) if n_total else 0.0,
-            "variable": round(float(variable_missing.sum()) / n_total, 6) if n_total else 0.0,
+            "variable": round(float(native_missing_mask.sum()) / n_total, 6) if n_total else 0.0,
         },
         sentinel_rates={
             "variable": round(float(variable_sentinel.sum()) / n_total, 6) if n_total else 0.0,
         },
+        n_total_raw=int(n_total_raw if n_total_raw is not None else n_total),
+        duplicate_mode=normalized_mode,
+        sentinel_converted=sentinel_converted,
+        duplicate_id_column=normalized_id,
+        excluded_duplicates=int(excluded_duplicates),
+        excluded_variable_missing_native=native_missing,
+        excluded_variable_missing_sentinel=sentinel_missing,
+        excluded_variable_missing_total=native_missing + sentinel_missing,
     )
 
 
@@ -409,3 +626,39 @@ def detect_independence(
         user_confirmation=confirmation,
         warnings=warnings,
     )
+
+
+def _duplicate_subset(
+    df: pd.DataFrame, ignore_columns: list[str] | None
+) -> list[str] | None:
+    if not ignore_columns:
+        return None
+    ignored = set(ignore_columns)
+    return [column for column in df.columns if column not in ignored]
+
+
+def count_duplicate_rows(
+    df: pd.DataFrame, ignore_columns: list[str] | None = None
+) -> int:
+    """按指定列判断重复；ignore_columns 中的列不参与判断。"""
+    subset = _duplicate_subset(df, ignore_columns)
+    if subset is not None and not subset:
+        return max(len(df) - 1, 0)
+    return int(df.duplicated(subset=subset).sum())
+
+
+def drop_duplicate_rows(
+    df: pd.DataFrame, ignore_columns: list[str] | None = None
+) -> tuple[pd.DataFrame, int]:
+    """按指定列删除重复行；返回清理后的数据和删除行数。"""
+    subset = _duplicate_subset(df, ignore_columns)
+    if subset is not None and not subset:
+        cleaned = df.iloc[[0]].copy() if len(df) else df.copy()
+        return cleaned, int(len(df) - len(cleaned))
+    cleaned = df.drop_duplicates(subset=subset).reset_index(drop=True)
+    return cleaned, int(len(df) - len(cleaned))
+
+
+def drop_exact_duplicates(df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """删除所有列完全一致的行；返回清理后的数据和删除行数。"""
+    return drop_duplicate_rows(df, None)

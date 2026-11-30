@@ -12,20 +12,24 @@ import pandas as pd
 
 from . import __version__, agents, llm_client, stats
 from .data_layer import (
-    _sentinel_mask,
+    analysis_mask,
     build_sample_flow,
     build_target,
     detect_independence,
     group_candidates,
     profile_column,
+    resolve_group_pair,
 )
 from .models import (
     AnalysisContext,
     EffectSize,
+    FragilityReport,
     IndependenceSignals,
     InvariantCheck,
+    MethodRun,
     MethodSelection,
     Precondition,
+    PreconditionStatus,
     ResultView,
     SampleFlow,
     SentinelConfig,
@@ -123,32 +127,6 @@ def boundary_preview(facts: dict, method_id: str | None) -> list[str]:
     return boundary
 
 
-def _analysis_mask(
-    df: pd.DataFrame, target: str, group: str, variable: str, sentinel_config
-) -> pd.Series:
-    mask = df[target].notna() & df[variable].notna()
-    if group != target:
-        mask &= df[group].notna()
-    mask &= ~_sentinel_mask(df[variable], sentinel_config.codes_for(variable))
-    return mask
-
-
-def _group_pair(
-    df: pd.DataFrame, target: str, group: str, context: AnalysisContext
-) -> tuple[Any, Any, str, str]:
-    if group == target:
-        return (
-            context.target.positive_value,
-            context.target.negative_value,
-            context.target.positive_label,
-            context.target.negative_label,
-        )
-    values = sorted(df[group].dropna().unique().tolist(), key=lambda value: str(value))
-    if len(values) != 2:
-        raise ValueError(f"分组列 {group} 需要恰好 2 个水平，当前 {len(values)} 个。")
-    return values[0], values[1], str(values[0]), str(values[1])
-
-
 def _build_facts(
     df: pd.DataFrame,
     context: AnalysisContext,
@@ -157,9 +135,11 @@ def _build_facts(
     sample_flow: SampleFlow,
     options: MeanOptions,
 ) -> tuple[dict, np.ndarray, np.ndarray]:
-    mask = _analysis_mask(df, context.target.column, group, variable, context.sentinel_config)
+    mask = analysis_mask(df, context.target.column, group, variable, context.sentinel_config)
     analysis = df[mask]
-    g1_value, g2_value, g1_label, g2_label = _group_pair(df, context.target.column, group, context)
+    g1_value, g2_value, g1_label, g2_label = resolve_group_pair(
+        df, context.target.column, group, context
+    )
     a = analysis.loc[analysis[group] == g1_value, variable].to_numpy(dtype=float)
     b = analysis.loc[analysis[group] == g2_value, variable].to_numpy(dtype=float)
 
@@ -201,11 +181,17 @@ def _build_facts(
         "normality_p": norm2_p,
         "normality_test": norm2_name,
     }
+    target_missing_rate = (
+        sample_flow.excluded_target_missing / sample_flow.n_total
+        if sample_flow.n_total else 0.0
+    )
     facts = {
         "group": group,
         "variable": variable,
         "group1": group1,
         "group2": group2,
+        "target_missing_count": int(sample_flow.excluded_target_missing),
+        "target_missing_rate": target_missing_rate,
         "mean_difference": (desc1["mean"] - desc2["mean"])
         if desc1["mean"] is not None and desc2["mean"] is not None else None,
         "variance_ratio": variance_ratio,
@@ -283,6 +269,14 @@ def _evaluate_preconditions(
     else:
         outlier_verdict, outlier_handling = "pass", "—"
 
+    target_missing_rate = float(facts.get("target_missing_rate") or 0.0)
+    if target_missing_rate >= 0.40:
+        target_verdict, target_handling = "fail", "硬阻断：目标缺失≥40%，停止分析"
+    elif target_missing_rate >= 0.10:
+        target_verdict, target_handling = "warn", "目标缺失≥10%，排除目标缺失行"
+    else:
+        target_verdict, target_handling = "pass", "—"
+
     if max_missing == 0:
         missing_verdict, missing_handling = "pass", "—"
     elif max_missing < 0.10:
@@ -298,6 +292,12 @@ def _evaluate_preconditions(
         balance_verdict, balance_handling = "warn", "P4 平衡警示 + 勾选继续"
 
     return [
+        _precondition(
+            "pre_target_missing", "目标缺失",
+            {"count": facts.get("target_missing_count"), "rate": target_missing_rate},
+            "≥40% 硬阻断；≥10% 警告",
+            target_verdict, target_handling,
+        ),
         independence_result,
         _precondition(
             "pre_group_n", "每组样本量", {"n1": n1, "n2": n2},
@@ -385,6 +385,241 @@ def _select_method(
     return MethodSelection(
         "welch_t", {"alpha": options.alpha, "tail": "two-sided"},
         why + " 默认 Welch t；不要求方差齐。", refs, source="rule",
+    )
+
+
+def _as_float(value: Any) -> float | None:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _condition(name: str, status: str, detail: str) -> PreconditionStatus:
+    return PreconditionStatus(name=name, status=status, detail=detail)
+
+
+def _independence_condition(prepared: PreparedMean) -> PreconditionStatus:
+    independence = prepared.independence
+    if independence.user_confirmation == "confirmed_not_independent":
+        return _condition(
+            "独立样本", "fail",
+            "用户已声明不独立；三种方法都要求独立样本。",
+        )
+    signals: list[str] = []
+    if independence.id_duplicate_rate and independence.id_duplicate_rate > 0:
+        signals.append(f"ID 重复率 {independence.id_duplicate_rate:.1%}")
+    if independence.time_column_candidates:
+        signals.append("存在时间列候选")
+    if independence.paired_column_candidates:
+        signals.append("存在成对列候选")
+    signals.extend(independence.warnings or [])
+    if signals:
+        return _condition("独立样本", "warn", "；".join(signals))
+    return _condition("独立样本", "pass", "按独立样本继续；已记录假设。")
+
+
+def _normality_condition(facts: dict) -> PreconditionStatus:
+    max_skew = float(facts.get("max_abs_skew") or 0.0)
+    small_non_normal = bool(facts.get("any_small_sample_non_normal"))
+    if max_skew > 2 or small_non_normal:
+        detail = f"偏度绝对值最大 {max_skew:.2f}"
+        if small_non_normal:
+            detail += "；小样本正态性检验拒绝"
+        return _condition("近似正态", "fail", detail)
+    if max_skew > 1:
+        return _condition(
+            "近似正态", "warn",
+            f"偏度绝对值最大 {max_skew:.2f}，存在明显偏态。",
+        )
+    return _condition("近似正态", "pass", f"偏度绝对值最大 {max_skew:.2f}。")
+
+
+def _variance_condition(facts: dict, required: bool) -> PreconditionStatus:
+    if not required:
+        return _condition("方差齐", "not_applicable", "Welch 不要求方差齐。")
+    ratio = facts.get("variance_ratio")
+    if ratio is None:
+        return _condition("方差齐", "fail", "方差比不可计算（可能有一组方差为 0）。")
+    ratio_value = float(ratio)
+    if 0.5 <= ratio_value <= 2:
+        return _condition(
+            "方差齐", "pass", f"方差比 {ratio_value:.2f}，在 0.5–2 内。",
+        )
+    return _condition(
+        "方差齐", "fail", f"方差比 {ratio_value:.2f}，不在 0.5–2 内。",
+    )
+
+
+def _permutation_exchangeability_condition(facts: dict) -> PreconditionStatus:
+    ratio = facts.get("variance_ratio")
+    if ratio is None:
+        return _condition(
+            "可交换性", "warn",
+            "方差比不可计算；普通置换仅作参考。",
+        )
+    ratio_value = float(ratio)
+    if 0.5 <= ratio_value <= 2:
+        return _condition(
+            "可交换性", "pass",
+            f"方差比 {ratio_value:.2f}，与交换性假设大致相容。",
+        )
+    return _condition(
+        "可交换性", "warn",
+        f"方差比 {ratio_value:.2f}；方差不齐时普通置换不精确，仅作对照。",
+    )
+
+
+def _sample_size_condition(
+    n1: int, n2: int, min_required: int, label: str, strict: bool
+) -> PreconditionStatus:
+    min_n = min(n1, n2)
+    if min_n >= min_required:
+        return _condition(label, "pass", f"每组 n={n1}/{n2}。")
+    if strict:
+        return _condition(
+            label, "fail",
+            f"每组 n={n1}/{n2}，低于 {min_required}；该方法不满足本项目选择条件。",
+        )
+    if min_n >= 2:
+        return _condition(
+            label, "warn",
+            f"每组 n={n1}/{n2}，低于 {min_required}；推断需谨慎。",
+        )
+    return _condition(label, "fail", f"每组 n={n1}/{n2}，无法计算。")
+
+
+def _method_run(
+    method_id: str,
+    label: str,
+    raw: dict,
+    is_main: bool,
+    n1: int,
+    n2: int,
+    preconditions: list[PreconditionStatus],
+    null_kind: str,
+    ci_low: float | None = None,
+    ci_high: float | None = None,
+    null_values: list[float] | None = None,
+) -> MethodRun:
+    return MethodRun(
+        method_id=method_id,
+        label=label,
+        is_main=is_main,
+        estimate=_as_float(raw.get("estimate")),
+        p_value=_as_float(raw.get("p_value")),
+        standard_error=_as_float(raw.get("standard_error")),
+        df=_as_float(raw.get("df")),
+        n1=n1,
+        n2=n2,
+        ci_low=ci_low if ci_low is not None else _as_float(raw.get("ci_low")),
+        ci_high=ci_high if ci_high is not None else _as_float(raw.get("ci_high")),
+        null_kind=null_kind,
+        null_values=null_values,
+        preconditions=preconditions,
+        warnings=list(raw.get("warnings") or []),
+        status="ok" if raw.get("p_value") is not None and raw.get("estimate") is not None else "failed",
+    )
+
+
+def build_method_runs(prepared: PreparedMean) -> FragilityReport:
+    """生成三种方法的面板结果；不改主结论，不重新读数据。"""
+    options = prepared.options
+    alpha = options.alpha
+    if prepared.method is None or prepared.block_reason:
+        return FragilityReport(
+            main_method_id=None,
+            methods=[],
+            alpha=alpha,
+            status="blocked",
+            summary="当前检验已阻断，无法生成稳健性方法对比。",
+            flip_points={},
+            caveats=["描述统计仍可参考，但不能据此判断两组均值是否存在差异。"],
+        )
+
+    a, b = prepared.a, prepared.b
+    n1, n2 = int(len(a)), int(len(b))
+    main_id = prepared.method.method
+    bootstrap_b = int(prepared.bootstrap_B or options.bootstrap_default)
+    independence = _independence_condition(prepared)
+    normality = _normality_condition(prepared.facts)
+    welch_variance = _variance_condition(prepared.facts, required=False)
+    student_variance = _variance_condition(prepared.facts, required=True)
+    permutation_exchangeability = _permutation_exchangeability_condition(prepared.facts)
+    welch_n = _sample_size_condition(n1, n2, 10, "样本量", strict=False)
+    student_n = _sample_size_condition(n1, n2, 30, "样本量", strict=True)
+    permutation_n = _sample_size_condition(n1, n2, 10, "样本量", strict=False)
+
+    welch_raw = stats.welch_t(a, b, alpha=alpha)
+    student_raw = stats.student_t(a, b, alpha=alpha)
+    permutation_raw = stats.permutation_mean_test(
+        a, b, B=bootstrap_b, seed=options.seed, return_null=True,
+    )
+    perm_ci_low, perm_ci_high = stats.bootstrap_mean_diff_ci(
+        a, b, B=bootstrap_b, seed=options.seed, alpha=alpha,
+    )
+    null_values = permutation_raw.get("null_distribution")
+    if null_values is not None:
+        null_values = [float(item) for item in null_values]
+
+    methods = [
+        _method_run(
+            "welch_t", METHOD_LABELS["welch_t"], welch_raw,
+            main_id == "welch_t", n1, n2,
+            [independence, normality, welch_variance, welch_n],
+            "t",
+        ),
+        _method_run(
+            "student_t", METHOD_LABELS["student_t"], student_raw,
+            main_id == "student_t", n1, n2,
+            [independence, normality, student_variance, student_n],
+            "t",
+        ),
+        _method_run(
+            "permutation_mean", METHOD_LABELS["permutation_mean"], permutation_raw,
+            main_id == "permutation_mean", n1, n2,
+            [
+                independence,
+                permutation_exchangeability,
+                _condition("正态性", "not_applicable", "置换检验不要求正态分布。"),
+                permutation_n,
+            ],
+            "permutation", perm_ci_low, perm_ci_high, null_values,
+        ),
+    ]
+
+    valid = [item for item in methods if item.p_value is not None]
+    reject_count = sum(1 for item in valid if item.p_value < alpha)
+    not_reject_count = len(valid) - reject_count
+    if not valid:
+        status = "blocked"
+        summary = "当前没有可比较的方法结果。"
+    elif reject_count == 0 or reject_count == len(valid):
+        status = "stable"
+        summary = (
+            f"当前显著性水平 α={alpha:.2f}：{reject_count} 个方法拒绝 H0，"
+            f"{not_reject_count} 个不拒绝；方法之间的结论方向一致。"
+        )
+    else:
+        status = "fragile"
+        summary = (
+            f"当前显著性水平 α={alpha:.2f}：{reject_count} 个方法拒绝 H0，"
+            f"{not_reject_count} 个不拒绝；结论对方法选择敏感。"
+        )
+    flip_points = {item.method_id: item.p_value for item in methods}
+    caveats = [
+        "三种方法都检验均值差；不满足前提的方法只作对照。",
+        "显著性水平变化只改变拒绝域和结论，不改变 p 值。",
+        "置换法在方差不齐时仅作参考。",
+    ]
+    return FragilityReport(
+        main_method_id=main_id,
+        methods=methods,
+        alpha=alpha,
+        status=status,
+        summary=summary,
+        flip_points=flip_points,
+        caveats=caveats,
     )
 
 

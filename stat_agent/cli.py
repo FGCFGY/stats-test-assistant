@@ -85,11 +85,30 @@ def main(argv: list[str] | None = None) -> int:
         sentinel_config = SentinelConfig(
             global_codes=_parse_codes(args.sentinel_codes),
             overrides=_parse_overrides(args.sentinel_overrides),
+            enabled=True,
         )
         df, encoding = load_csv(args.data)
-        context = build_context(df, args.data, args.target, args.positive, sentinel_config)
+        context = build_context(
+            df,
+            args.data,
+            args.target,
+            args.positive,
+            sentinel_config,
+            dedup_mode="keep",
+            duplicate_id_column=None,
+            excluded_duplicates=0,
+            n_total_raw=len(df),
+        )
         sample_flow = build_sample_flow(
-            df, args.target, group, args.variable, sentinel_config
+            df,
+            args.target,
+            group,
+            args.variable,
+            sentinel_config,
+            n_total_raw=len(df),
+            dedup_mode="keep",
+            duplicate_id_column=None,
+            excluded_duplicates=0,
         )
         confirmation = (
             "confirmed_not_independent" if args.not_independent
@@ -136,8 +155,9 @@ def main(argv: list[str] | None = None) -> int:
             b_text += f"；置换 p 值分辨率约 {result.result.p_resolution:.4f}"
         print(b_text)
     print(f"解释来源：{result.explanation.get('source', 'template')}")
-    print(f"报告：{paths['report']}")
-    print(f"证据：{paths['evidence']}")
+    if paths:
+        print(f"报告：{paths['report']}")
+        print(f"证据：{paths['evidence']}")
     return 0
 
 

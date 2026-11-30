@@ -30,6 +30,7 @@ def _empty_result(method: str, message: str) -> dict:
         "ci_high": None,
         "statistic": None,
         "df": None,
+        "standard_error": None,
         "p_value": None,
         "warnings": [message],
     }
@@ -53,6 +54,7 @@ def welch_t(a: Iterable[float], b: Iterable[float], alpha: float = 0.05) -> dict
             "ci_high": diff,
             "statistic": 0.0 if diff == 0 else math.copysign(math.inf, diff),
             "df": float(n1 + n2 - 2),
+            "standard_error": 0.0,
             "p_value": p,
             "warnings": ["两组方差均为 0，t 统计量退化"],
         }
@@ -68,6 +70,7 @@ def welch_t(a: Iterable[float], b: Iterable[float], alpha: float = 0.05) -> dict
         "ci_high": diff + t_crit * se,
         "statistic": t_value,
         "df": df,
+        "standard_error": se,
         "p_value": p_value,
         "warnings": [],
     }
@@ -93,6 +96,7 @@ def student_t(a: Iterable[float], b: Iterable[float], alpha: float = 0.05) -> di
             "ci_high": diff,
             "statistic": 0.0 if diff == 0 else math.copysign(math.inf, diff),
             "df": df,
+            "standard_error": 0.0,
             "p_value": p,
             "warnings": ["合并方差为 0，t 统计量退化"],
         }
@@ -106,9 +110,32 @@ def student_t(a: Iterable[float], b: Iterable[float], alpha: float = 0.05) -> di
         "ci_high": diff + t_crit * se,
         "statistic": t_value,
         "df": df,
+        "standard_error": se,
         "p_value": p_value,
         "warnings": [],
     }
+
+
+def t_critical_values(
+    df: float | None, alpha: float, standard_error: float | None
+) -> tuple[float | None, float | None]:
+    """双侧 t 检验在均值差尺度上的拒绝域边界。"""
+    if df is None or standard_error is None or df <= 0 or standard_error <= 0:
+        return None, None
+    low = float(sps.t.ppf(alpha / 2, df) * standard_error)
+    high = float(sps.t.ppf(1 - alpha / 2, df) * standard_error)
+    return low, high
+
+
+def percentile_interval(
+    values: Iterable[float], alpha: float
+) -> tuple[float | None, float | None]:
+    """双侧经验分布的拒绝域边界。"""
+    arr = _array(values)
+    if len(arr) < 2:
+        return None, None
+    low, high = np.percentile(arr, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+    return float(low), float(high)
 
 
 def bootstrap_mean_diff_ci(
@@ -129,6 +156,7 @@ def bootstrap_mean_diff_ci(
 def permutation_mean_test(
     a: Iterable[float], b: Iterable[float], B: int = 2000, seed: int = 42, alpha: float = 0.05,
     progress_callback: Callable[[str, int, int], None] | None = None,
+    return_null: bool = False,
 ) -> dict:
     a, b = _array(a), _array(b)
     n1, n2 = len(a), len(b)
@@ -137,25 +165,32 @@ def permutation_mean_test(
     observed = float(np.mean(a) - np.mean(b))
     combined = np.concatenate([a, b])
     rng = np.random.default_rng(seed)
+    null_diffs = np.empty(B) if return_null else None
     count = 0
     for index in range(B):
         permuted = rng.permutation(combined)
         diff = float(permuted[:n1].mean() - permuted[n1:].mean())
+        if null_diffs is not None:
+            null_diffs[index] = diff
         if abs(diff) >= abs(observed) - 1e-12:
             count += 1
         if progress_callback is not None and ((index + 1) % 50 == 0 or index + 1 == B):
             progress_callback("permutation", index + 1, B)
     p_value = (count + 1) / (B + 1)
-    return {
+    result = {
         "method": "permutation_mean",
         "estimate": observed,
         "ci_low": None,
         "ci_high": None,
         "statistic": observed,
         "df": None,
+        "standard_error": None,
         "p_value": float(p_value),
         "warnings": [f"置换次数 B={B}；CI 由共享 bootstrap 计算"],
     }
+    if null_diffs is not None:
+        result["null_distribution"] = null_diffs
+    return result
 
 
 def _hedges_g_value(a: np.ndarray, b: np.ndarray) -> float | None:

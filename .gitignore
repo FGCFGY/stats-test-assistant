@@ -6,6 +6,7 @@ __pycache__/
 *.log
 output/
 .trae-html-share-packages/
-旧项目/output/
-旧项目/data/
-旧项目/.venv/
+旧项目_归档_*/
+.edge-profile/
+design/**/.preflight/
+

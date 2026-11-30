@@ -28,11 +28,13 @@ def _fact_text(fact: dict) -> str:
 def _sample_flow_lines(result: ResultView) -> list[str]:
     flow = result.sample_flow
     lines = [
-        f"- 总行数：{flow.n_total}",
+        f"- 原始行数：{flow.n_total_raw if flow.n_total_raw is not None else flow.n_total}",
+        f"- 去重模式：{flow.duplicate_mode}；去重排除：{flow.excluded_duplicates}",
+        f"- A 后行数：{flow.n_total}",
         f"- 目标缺失排除：{flow.excluded_target_missing}",
         f"- 分组缺失排除：{flow.excluded_group_missing}",
-        f"- 被检验变量缺失排除：{flow.excluded_variable_missing}",
-        f"- 哨兵码排除：{flow.excluded_sentinel}",
+        f"- 被检验变量缺失排除（原生）：{flow.excluded_variable_missing_native}",
+        f"- 哨兵转缺失排除：{flow.excluded_variable_missing_sentinel}",
         f"- 分析样本：{flow.n_analysis}",
         f"- 两组样本量：{json.dumps(flow.group_n, ensure_ascii=False)}",
     ]

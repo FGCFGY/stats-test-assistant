@@ -12,6 +12,10 @@ from . import llm_client
 from .models import MethodSelection, Precondition, TestResult
 
 ALLOWED_METHODS = ("welch_t", "permutation_mean")
+ALLOWED_COLUMN_TYPES = (
+    "continuous", "count", "binary", "categorical",
+    "ordinal", "id", "constant", "text", "datetime",
+)
 ALLOWED_FACT_REFS = {
     "group_n", "skewness", "variance_ratio", "outlier_rate",
     "normality_p", "missing_rate", "balance", "sample_flow",
@@ -32,6 +36,69 @@ def _parse_json(content: str) -> dict:
     if start >= 0 and end > start:
         text = text[start:end + 1]
     return json.loads(text)
+
+
+def agent_type_suggest(columns: list[dict], max_attempts: int = 2) -> dict[str, str] | None:
+    """让模型给出列类型建议；只做建议，不直接生效，失败返回 None。"""
+    if not columns:
+        return {}
+    names = {str(item.get("column")) for item in columns}
+    system = """你是统计检验助手的数据字典员。你根据列名、原始 dtype、自动类型、唯一值数和少量样例，判断每一列更适合的类型。
+
+类型只能从 allowed_types 里选：
+- continuous：连续数值（金额、年龄、分数等）；
+- count：计数（次数、笔数、人数等非负整数）；
+- binary：恰好两个取值（0/1、是/否、好/坏等）；
+- categorical：无序分类编码；
+- ordinal：有明确顺序的分类（等级、评分档位）；
+- id：行标识、客户号、流水号；
+- constant：只有一个取值；
+- text：自由文本；
+- datetime：真正的日期时间。
+
+判断原则：
+1. 列名语义优先于自动类型，例如“逾期次数”“NumberOfTime30-59DaysPastDueNotWorse”是 count，不是 datetime；
+2. 数值列不要因为列名含 time 就判 datetime；只有真正的日期值才判 datetime；
+3. 0/1 判 binary；少量整数编码判 categorical，只有在顺序明确时才判 ordinal；
+4. 不确定时保留 auto_type，不要硬改；
+5. 只输出 JSON，不要 markdown、不要解释文字。"""
+    user = (
+        "【列信息】\n"
+        f"{json.dumps(columns, ensure_ascii=False, indent=2, default=str)}\n\n"
+        f"allowed_types: {list(ALLOWED_COLUMN_TYPES)}\n\n"
+        "【输出格式】\n"
+        '{"types":{"列名":"类型"}}\n'
+        "只输出 JSON。"
+    )
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    problems: list[str] = []
+    for _ in range(max_attempts):
+        try:
+            content = llm_client.chat(messages, json_mode=True, max_tokens=1500)
+        except llm_client.LLMError:
+            return None
+        try:
+            card = _parse_json(content)
+        except Exception as exc:  # noqa: BLE001
+            problems = [f"JSON 解析失败：{exc}"]
+        else:
+            types = card.get("types") if isinstance(card, dict) else None
+            if not isinstance(types, dict):
+                problems = ["缺少 types 对象"]
+            else:
+                cleaned = {
+                    str(name): str(value)
+                    for name, value in types.items()
+                    if str(name) in names and str(value) in ALLOWED_COLUMN_TYPES
+                }
+                if cleaned:
+                    return cleaned
+                problems = ["没有任何合法的列名/类型组合"]
+        messages.append({
+            "role": "user",
+            "content": "上一次输出未通过校验：\n- " + "\n- ".join(problems) + "\n请修正后只输出完整 JSON。",
+        })
+    return None
 
 
 def _compact_facts(facts: dict) -> dict:

@@ -118,6 +118,54 @@ class Agent1Test(unittest.TestCase):
         self.assertIsNone(selected)
 
 
+class TypeAgentTest(unittest.TestCase):
+    def _columns(self):
+        return [
+            {
+                "column": "NumberOfTime30-59DaysPastDueNotWorse",
+                "dtype": "int64",
+                "auto_type": "count",
+                "n_unique": 12,
+                "missing_rate": 0.0,
+                "sample_values": ["0", "1", "2"],
+            },
+            {
+                "column": "客户备注",
+                "dtype": "object",
+                "auto_type": "text",
+                "n_unique": 100,
+                "missing_rate": 0.1,
+                "sample_values": ["无", "已联系"],
+            },
+        ]
+
+    def test_accepts_allowed_types(self):
+        response = json.dumps({
+            "types": {
+                "NumberOfTime30-59DaysPastDueNotWorse": "count",
+                "客户备注": "text",
+            }
+        })
+        with patch("stat_agent.llm_client.chat", return_value=response):
+            types = agents.agent_type_suggest(self._columns())
+        self.assertEqual(types["NumberOfTime30-59DaysPastDueNotWorse"], "count")
+        self.assertEqual(types["客户备注"], "text")
+
+    def test_rejects_illegal_type(self):
+        response = json.dumps({"types": {"客户备注": "free_text"}})
+        with patch("stat_agent.llm_client.chat", return_value=response):
+            types = agents.agent_type_suggest(self._columns())
+        self.assertIsNone(types)
+
+    def test_llm_error_returns_none(self):
+        with patch(
+            "stat_agent.llm_client.chat",
+            side_effect=agents.llm_client.LLMError("no key"),
+        ):
+            types = agents.agent_type_suggest(self._columns())
+        self.assertIsNone(types)
+
+
 class Agent4Test(unittest.TestCase):
     def test_accepts_clean_text(self):
         response = json.dumps({
