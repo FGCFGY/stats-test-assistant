@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计检验助手 · 意图页草图 v0.7</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --surface-2: #fbfcfe;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --primary: #123a5c;
+    --primary-2: #1d5b8a;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --ok: #15803d;
+    --warn: #b45309;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    background-color: #f4f8fb;
+    background-image:
+      radial-gradient(rgba(16, 35, 59, .045) 0.55px, transparent 0.55px),
+      radial-gradient(1200px 800px at 6% -8%, rgba(120, 219, 200, .34), transparent 60%),
+      radial-gradient(1000px 700px at 98% 2%, rgba(126, 166, 236, .30), transparent 62%),
+      radial-gradient(900px 650px at 14% 102%, rgba(247, 201, 152, .22), transparent 64%),
+      radial-gradient(1000px 700px at 90% 98%, rgba(172, 178, 235, .24), transparent 66%),
+      linear-gradient(160deg, #f7fbfd 0%, #eef5f9 45%, #f8f4ee 100%);
+    background-size: 18px 18px, auto, auto, auto, auto, auto;
+    background-attachment: fixed;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    border-bottom: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(255, 255, 255, .58);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    box-shadow: 0 1px 0 rgba(16, 35, 59, .03);
+  }
+
+  .topbar-inner {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .left { display: flex; align-items: center; gap: 18px; min-width: 0; }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .back:hover { color: var(--ink); }
+
+  .divider { width: 1px; height: 18px; background: var(--line); }
+
+  .brand-mini { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .brand-mini span { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .page-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+  .right { display: flex; align-items: center; gap: 10px; }
+
+  .data-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 280px;
+    padding: 5px 10px;
+    border: 1px solid rgba(255, 255, 255, .85);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--muted);
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .data-chip::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .sketch-pill {
+    border: 1px dashed var(--line-strong);
+    border-radius: 999px;
+    padding: 4px 9px;
+    color: var(--faint);
+    font-size: 9px;
+    letter-spacing: .04em;
+    white-space: nowrap;
+  }
+
+  /* ---------- shell ---------- */
+  .shell {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 24px;
+    padding: 30px 0 64px;
+  }
+
+  /* ---------- sidebar ---------- */
+  .sidebar { position: sticky; top: 90px; align-self: start; }
+
+  .side-card {
+    padding: 18px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .74);
+    backdrop-filter: blur(18px) saturate(1.08);
+    -webkit-backdrop-filter: blur(18px) saturate(1.08);
+    box-shadow:
+      0 18px 40px rgba(16, 35, 59, .08),
+      inset 0 1px 0 rgba(255, 255, 255, .7);
+  }
+
+  .side-label {
+    color: var(--faint);
+    font-size: 8.5px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+
+  .file-name { margin-top: 7px; font-size: 13px; font-weight: 600; word-break: break-all; }
+  .file-meta { margin-top: 4px; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+
+  .kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px dashed rgba(148, 163, 184, .25);
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+  .kv:first-of-type { margin-top: 10px; }
+  .kv:last-of-type { border-bottom: none; }
+  .kv b { color: var(--ink); font-weight: 500; }
+
+  .side-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    margin-top: 13px;
+    border: 1px solid rgba(148, 163, 184, .38);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .55);
+    color: var(--ink);
+    font-size: 10px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background .18s ease, border-color .18s ease;
+  }
+  .side-btn:hover { background: rgba(255, 255, 255, .85); border-color: rgba(15, 118, 110, .28); }
+
+  .side-nav { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .side-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    color: var(--muted);
+    font-size: 11px;
+    text-decoration: none;
+  }
+  .side-nav a:hover { color: var(--ink); }
+  .side-nav a .hint { color: var(--faint); font-size: 9px; }
+
+  .ai-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .switch {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    border-radius: 999px;
+    background: #e6ebf1;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 35, 59, .15);
+  }
+
+  .side-note {
+    margin-top: 12px;
+    color: var(--faint);
+    font-size: 8.5px;
+    line-height: 1.7;
+  }
+
+  /* ---------- main ---------- */
+  .intent-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 22px;
+  }
+
+  .kicker {
+    color: var(--faint);
+    font-size: 9px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+
+  h1 { margin: 8px 0 8px; font-size: 30px; letter-spacing: -.025em; line-height: 1.25; }
+  .intent-head p { margin: 0; max-width: 560px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+
+  .legend { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .dot.soon { background: var(--line-strong); }
+
+  /* ---------- cards ---------- */
+  .intent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .intent-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 22px;
+    border: 1px solid rgba(255, 255, 255, .86);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .66);
+    backdrop-filter: blur(16px) saturate(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(1.05);
+    box-shadow: 0 12px 30px rgba(16, 35, 59, .06);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+
+  .intent-card.available {
+    background: rgba(255, 255, 255, .80);
+    border-color: rgba(15, 118, 110, .30);
+    box-shadow: 0 16px 36px rgba(15, 118, 110, .08);
+  }
+
+  .intent-card.available::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 18px;
+    right: 18px;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(90deg, var(--accent), #3aa99a);
+  }
+
+  .intent-card.available:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 38px rgba(15, 118, 110, .1);
+  }
+
+  .intent-card.soon { background: rgba(255, 255, 255, .54); }
+
+  .intent-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+  .icon-box {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(148, 163, 184, .28);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .58);
+    color: var(--primary-2);
+  }
+
+  .available .icon-box {
+    border-color: rgba(15, 118, 110, .18);
+    background: linear-gradient(145deg, rgba(231, 244, 241, .95), rgba(223, 238, 250, .9));
+    color: var(--accent);
+  }
+
+  .badge {
+    padding: 4px 8px;
+    border: 1px solid rgba(148, 163, 184, .28);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .58);
+    color: var(--faint);
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .badge.on {
+    border-color: rgba(15, 118, 110, .2);
+    background: rgba(231, 244, 241, .85);
+    color: var(--accent);
+  }
+
+  .intent-card h2 { margin: 16px 0 4px; font-size: 21px; letter-spacing: -.01em; }
+  .question { margin: 0; color: var(--ink); font-size: 13px; font-weight: 500; }
+  .example { margin: 10px 0 16px; color: var(--muted); font-size: 11px; line-height: 1.75; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+  .tag {
+    padding: 3px 7px;
+    border: 1px solid rgba(148, 163, 184, .25);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .55);
+    color: var(--muted);
+    font-size: 9px;
+  }
+
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 13px;
+    border-top: 1px solid var(--line);
+  }
+
+  .enter { color: var(--accent); font-size: 11px; font-weight: 600; text-decoration: none; }
+  .soon .enter { color: var(--faint); font-weight: 500; }
+  .foot-note { color: var(--faint); font-size: 9px; }
+
+  /* ---------- notice ---------- */
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 13px 15px;
+    border: 1px dashed rgba(148, 163, 184, .45);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .52);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.8;
+  }
+
+  .notice-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .notice a { color: var(--accent); text-decoration: none; font-weight: 500; }
+
+  .helper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 14px;
+    padding: 16px 18px;
+    border: 1px solid rgba(255, 255, 255, .85);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .68);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 10px 24px rgba(16, 35, 59, .05);
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .helper b { color: var(--ink); }
+  .helper a { color: var(--primary-2); text-decoration: none; white-space: nowrap; font-weight: 500; }
+
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .intent-grid { grid-template-columns: 1fr; }
+    .intent-head { align-items: flex-start; flex-direction: column; }
+    .legend { display: none; }
+  }
+  .side-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 10px;
+    padding: 4px 8px;
+    border: 1px solid rgba(180, 83, 9, .18);
+    border-radius: 999px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 9px;
+  }
+
+  .side-status::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+
+  .side-status.confirmed {
+    border-color: rgba(21, 128, 61, .2);
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+
+  .side-status.confirmed::before { background: var(--ok); }
+
+  .gate-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border: 1px solid rgba(180, 83, 9, .18);
+    border-radius: 9px;
+    background: rgba(253, 243, 227, .7);
+    color: var(--warn);
+    font-size: 10px;
+    line-height: 1.7;
+  }
+
+  .gate-notice::before {
+    content: "!";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(180, 83, 9, .12);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .hidden { display: none !important; }
+
+  .gate-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(16, 35, 59, .24);
+    backdrop-filter: blur(3px);
+  }
+
+  .gate-modal {
+    position: fixed;
+    z-index: 110;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(430px, 90vw);
+    padding: 22px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .94);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 24px 70px rgba(16, 35, 59, .18);
+  }
+
+  .gate-modal h2 { margin: 6px 0 8px; font-size: 20px; letter-spacing: -.02em; }
+  .gate-modal p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.85; }
+  .gate-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  .gate-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    font-size: 10.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .gate-btn.primary { color: #fff; background: var(--primary); }
+  .gate-btn.secondary { color: var(--ink); background: #fff; border-color: rgba(148, 163, 184, .38); }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="left">
+        <a class="back" href="04_data.html">← 返回数据就绪</a>
+        <span class="divider"></span>
+        <div class="brand-mini">
+          <div class="brand-mark">统</div>
+          <span>统计检验助手</span>
+        </div>
+        <span class="divider"></span>
+        <span class="page-title">选择分析意图</span>
+      </div>
+      <div class="right">
+        <span class="data-chip">credit_risk_numeric.csv · n=29,884 · 目标 RiskStatus</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container shell">
+
+    <aside class="sidebar">
+      <div class="side-card">
+        <div class="side-label">Current dataset · A</div>
+        <div class="file-name">credit_risk_numeric.csv</div>
+        <div class="file-meta">30,120 行 × 11 列 · A_i a1b2c3d4</div>
+        <div class="side-status" id="aState">项目级口径待确认</div>
+
+        <div class="kv"><span>目标列</span><b>RiskStatus</b></div>
+        <div class="kv"><span>正类</span><b>1（违约）</b></div>
+        <div class="kv"><span>分析样本</span><b>29,884</b></div>
+        <div class="kv"><span>分组</span><b>2,996 / 26,888</b></div>
+
+        <a class="side-btn" href="04_data.html">调整数据与口径</a>
+        <div class="side-note">这里只报告当前 A 配置；变量选择不属于 A，改变量不会生成新的 A_i。</div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="intent-head">
+        <div>
+          <div class="kicker">Step 02 · Intent</div>
+          <h1>你想回答哪类问题？</h1>
+          <p>选一个方向，系统会匹配任务卡并检查前提；方法、阈值和结论都由确定性代码给出。</p>
+        </div>
+        <div class="legend">
+          <span><i class="dot"></i>当前可用</span>
+          <span><i class="dot soon"></i>规划中</span>
+        </div>
+      </div>
+
+      <div class="gate-notice" id="gateNotice">项目级数据口径待确认；点击“开始比较”会先要求确认，确认后才能进入变量与方案。</div>
+
+      <div class="intent-grid">
+
+        <article class="intent-card available">
+          <div class="intent-top">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M5 19V10M12 19V5M19 19v-6"/><path d="M3 19h18"/>
+              </svg>
+            </div>
+            <span class="badge on">可用</span>
+          </div>
+          <h2>比较</h2>
+          <p class="question">两组有差别吗？</p>
+          <p class="example">例：违约组与非违约组的收入均值是否不同？差异有多大，结论有多稳？</p>
+          <div class="tags">
+            <span class="tag">两组均值差异</span>
+            <span class="tag">Welch t / 置换检验</span>
+            <span class="tag">效应量 + 95% CI</span>
+          </div>
+          <div class="card-foot">
+            <a class="enter" href="05_var_scheme.html">开始比较 →</a>
+            <span class="foot-note">第一张任务卡</span>
+          </div>
+        </article>
+
+        <article class="intent-card soon">
+          <div class="intent-top">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <circle cx="7" cy="8" r="1.4"/><circle cx="16" cy="6" r="1.4"/>
+                <circle cx="10" cy="16" r="1.4"/><circle cx="18" cy="14" r="1.4"/>
+                <path d="M8.2 8.6l6.6-1.8M7.8 9.3l1.8 5.4M11.3 15.5l5.3-1.2"/>
+              </svg>
+            </div>
+            <span class="badge">即将支持</span>
+          </div>
+          <h2>关系</h2>
+          <p class="question">两个变量有关系吗？</p>
+          <p class="example">例：收入与逾期天数是否相关？控制分组后关系是否仍然存在？</p>
+          <div class="tags">
+            <span class="tag">相关分析</span>
+            <span class="tag">分组比较</span>
+            <span class="tag">规划中</span>
+          </div>
+          <div class="card-foot">
+            <span class="enter">等待开放</span>
+            <span class="foot-note">任务卡规划中</span>
+          </div>
+        </article>
+
+        <article class="intent-card soon">
+          <div class="intent-top">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <circle cx="12" cy="12" r="7.2"/><path d="M12 4.8v7.2h7.2"/>
+              </svg>
+            </div>
+            <span class="badge">即将支持</span>
+          </div>
+          <h2>比例与风险</h2>
+          <p class="question">比例或坏率是多少？</p>
+          <p class="example">例：不同客群的违约率差多少？这个差异在样本波动下还站得住吗？</p>
+          <div class="tags">
+            <span class="tag">比例检验</span>
+            <span class="tag">风险差 / 风险比</span>
+            <span class="tag">规划中</span>
+          </div>
+          <div class="card-foot">
+            <span class="enter">等待开放</span>
+            <span class="foot-note">任务卡规划中</span>
+          </div>
+        </article>
+
+        <article class="intent-card soon">
+          <div class="intent-top">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 12.5h8M8 16h5"/>
+              </svg>
+            </div>
+            <span class="badge">即将支持</span>
+          </div>
+          <h2>质量</h2>
+          <p class="question">数据本身可靠吗？</p>
+          <p class="example">例：缺失、重复、哨兵码和异常值是否会影响这次检验？</p>
+          <div class="tags">
+            <span class="tag">数据体检</span>
+            <span class="tag">口径敏感性</span>
+            <span class="tag">规划中</span>
+          </div>
+          <div class="card-foot">
+            <span class="enter">等待开放</span>
+            <span class="foot-note">任务卡规划中</span>
+          </div>
+        </article>
+
+      </div>
+
+      <div class="notice">
+        <span class="notice-icon">i</span>
+        <span>当前版本先打通“比较 → 两组均值差异”；其余意图会按任务卡逐步开放，不在 UI 里放一个假的入口。<a href="#">查看任务卡清单 →</a></span>
+      </div>
+
+      <div class="helper">
+        <span><b>不知道选哪个？</b> 从“比较”开始：它覆盖最常见的两组差异问题，也会顺带体检数据质量。</span>
+        <a href="#">看意图选择指南 →</a>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="gate-backdrop hidden" id="gateBackdrop"></div>
+  <div class="gate-modal hidden" id="gateModal" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <div class="kicker">Gate · Project-level data prep</div>
+    <h2 id="gateTitle">先确认项目级数据口径</h2>
+    <p>检测到项目级数据口径还没有确认。确认后才能进入变量与方案；点击“去确认数据口径”会回到项目级口径页。</p>
+    <div class="gate-actions">
+      <button class="gate-btn secondary" id="gateCancel">取消</button>
+      <a class="gate-btn primary" href="04_data.html">去确认数据口径</a>
+    </div>
+  </div>
+
+  <script>
+    const aConfirmed = localStorage.getItem("a_confirmed") === "true";
+    const aState = document.getElementById("aState");
+    const gateNotice = document.getElementById("gateNotice");
+    const gateBackdrop = document.getElementById("gateBackdrop");
+    const gateModal = document.getElementById("gateModal");
+    const gateCancel = document.getElementById("gateCancel");
+    const enterCompare = document.querySelector(".intent-card.available .enter");
+
+    if (aConfirmed) {
+      aState.textContent = "项目级口径已确认";
+      aState.classList.add("confirmed");
+      gateNotice.classList.add("hidden");
+    }
+
+    function openGate() {
+      gateBackdrop.classList.remove("hidden");
+      gateModal.classList.remove("hidden");
+    }
+
+    function closeGate() {
+      gateBackdrop.classList.add("hidden");
+      gateModal.classList.add("hidden");
+    }
+
+    if (enterCompare) {
+      enterCompare.addEventListener("click", (event) => {
+        if (!aConfirmed) {
+          event.preventDefault();
+          openGate();
+        }
+      });
+    }
+
+    gateCancel.addEventListener("click", closeGate);
+    gateBackdrop.addEventListener("click", closeGate);
+  </script>
+</body>
+</html>

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计检验助手 · UI 草图评审板 v0.1</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --surface: #ffffff;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #dde4ec;
+    --line-strong: #c6d0dc;
+    --primary: #123a5c;
+    --primary-2: #1d5b8a;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --warn: #b45309;
+    --warn-soft: #fdf3e3;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    background:
+      radial-gradient(800px 400px at 8% -8%, rgba(15, 118, 110, .06), transparent 60%),
+      var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 32px; }
+
+  header { padding: 40px 0 26px; border-bottom: 1px solid var(--line); }
+
+  .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+
+  .kicker { color: var(--accent); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+  h1 { margin: 10px 0 8px; font-size: 34px; letter-spacing: -.03em; }
+  .sub { margin: 0; max-width: 720px; color: var(--muted); font-size: 13px; line-height: 1.9; }
+
+  .stamp {
+    flex: none;
+    padding: 8px 12px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .6);
+    color: var(--faint);
+    font-size: 10px;
+    line-height: 1.7;
+    text-align: right;
+  }
+
+  .assumptions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    margin: 22px 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--line);
+  }
+
+  .assumption { padding: 14px 16px; background: var(--surface); }
+  .assumption b { display: block; margin-bottom: 4px; font-size: 11px; }
+  .assumption span { color: var(--muted); font-size: 11px; line-height: 1.7; }
+
+  /* ---------- review sections ---------- */
+  .review {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 36px;
+    padding: 40px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .notes { align-self: start; position: sticky; top: 24px; }
+  .notes .index {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent);
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: .1em;
+  }
+  .notes h2 { margin: 10px 0 6px; font-size: 22px; letter-spacing: -.02em; }
+  .notes .goal { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.9; }
+
+  .note-block { margin-top: 16px; }
+  .note-block h3 {
+    margin: 0 0 7px;
+    color: var(--faint);
+    font-size: 9px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .note-block ul { margin: 0; padding-left: 16px; color: var(--muted); font-size: 11px; line-height: 1.9; }
+  .note-block li { margin-bottom: 4px; }
+  .note-block li::marker { color: var(--line-strong); }
+
+  .open-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 18px;
+    padding: 7px 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 11px;
+    text-decoration: none;
+  }
+  .open-link:hover { border-color: var(--accent); color: var(--accent); }
+
+  .preview {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 16px 44px rgba(16, 35, 59, .08);
+    overflow: hidden;
+  }
+
+  .preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 34px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: #f8fafc;
+    color: var(--faint);
+    font-size: 9px;
+    letter-spacing: .04em;
+  }
+
+  .preview-dots { display: flex; gap: 4px; }
+  .preview-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
+
+  .preview-clip {
+    width: 864px;
+    height: 540px;
+    overflow: hidden;
+  }
+
+  .preview-clip.intent { height: 432px; }
+  .preview-clip.result { height: 576px; }
+  .preview-clip.data { height: 840px; }
+  .preview-clip.var { height: 660px; }
+
+  .scaler {
+    width: 1440px;
+    height: 900px;
+    transform: scale(.60);
+    transform-origin: top left;
+  }
+
+  .scaler.intent { height: 720px; }
+  .scaler.result { height: 960px; }
+  .scaler.data { height: 1400px; }
+  .scaler.var { height: 1100px; }
+  .scaler iframe { width: 1440px; height: 100%; border: 0; display: block; }
+
+  /* ---------- tokens ---------- */
+  .tokens { padding: 40px 0 56px; }
+  .tokens h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.02em; }
+  .tokens .sub { margin-bottom: 18px; }
+
+  .token-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 28px; }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .swatch {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+  }
+  .chip { height: 30px; border-radius: 6px; border: 1px solid rgba(16, 35, 59, .06); }
+  .swatch b { display: block; margin-top: 8px; font-size: 10px; }
+  .swatch span { color: var(--faint); font-size: 9px; font-family: Consolas, monospace; }
+
+  .type-list { margin: 0; padding: 0; list-style: none; }
+  .type-list li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--line);
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .type-list b { color: var(--ink); font-weight: 600; }
+  .type-list .sample { font-size: 15px; letter-spacing: -.01em; }
+  .type-list .mono { font-family: Consolas, monospace; color: var(--faint); }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0 36px;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 10px;
+    line-height: 1.8;
+  }
+
+  @media (max-width: 1080px) {
+    .review { grid-template-columns: 1fr; }
+    .notes { position: static; }
+    .assumptions { grid-template-columns: 1fr; }
+    .token-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="wrap">
+    <header>
+      <div class="head-row">
+        <div>
+          <div class="kicker">UI Sketch Review · v0.19</div>
+          <h1>落地页、项目级口径页、意图页、变量与方案页、结果页 · 低保真草图</h1>
+          <p class="sub">
+            评审板按实际流程排列：上传 → 项目级数据口径 A → 意图 → 变量与方案 → 结果；
+            A 是完整页面，意图页和变量页只保留同尺寸的 A 摘要卡与“调整数据与口径”入口。
+          </p>
+        </div>
+        <div class="stamp">2026-11-30<br>低保真 · 非最终视觉</div>
+      </div>
+
+      <div class="assumptions">
+        <div class="assumption">
+          <b>主语</b>
+          <span>落地页、项目级口径页、意图页、变量与方案页、结果页；A 是独立整页，摘要卡只出现在意图页和变量页。</span>
+        </div>
+        <div class="assumption">
+          <b>读者要做的决定</b>
+          <span>上传后：确认项目级口径；意图页：先做哪类分析；变量页：确认变量和方案；结果页：看结论与稳健性。</span>
+        </div>
+        <div class="assumption">
+          <b>范围</b>
+          <span>只做布局与信息层级；图表、数字均为示意，不含动效、移动端适配和最终组件规范。</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="review">
+      <div class="notes">
+        <div class="index">01 / LANDING</div>
+        <h2>落地页</h2>
+        <p class="goal">一屏内完成入口：说清支持范围，给出上传和示例两个入口，不重复 README 的项目叙事。</p>
+
+        <div class="note-block">
+          <h3>首屏结构</h3>
+          <ul>
+            <li>上：一行标题 + 一句功能说明</li>
+            <li>中：上传卡（选择文件 / 示例数据）</li>
+            <li>下：流程说明玻璃卡，点击展开四步</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>往下</h3>
+          <ul>
+            <li>浅青 / 雾蓝 / 暖沙渐变背景 + 细点阵</li>
+            <li>四步卡带图标，只留标题 + 一句说明</li>
+            <li>整页在一屏内完成，内容垂直居中</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>想请你确认</h3>
+          <ul>
+            <li>渐变背景是偏浓还是偏淡？</li>
+            <li>流程说明卡是否比之前更好看？</li>
+            <li>上传卡与流程卡的层级是否清楚？</li>
+          </ul>
+        </div>
+
+        <a class="open-link" href="01_landing.html" target="_blank">单独打开落地页 ↗</a>
+      </div>
+
+      <div class="preview">
+        <div class="preview-bar">
+          <span>1440 × auto · 约 60% 缩放预览</span>
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+        </div>
+        <div class="preview-clip">
+          <div class="scaler">
+            <iframe src="01_landing.html" title="落地页草图"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="review">
+      <div class="notes">
+        <div class="index">02 / DATA & A</div>
+        <h2>项目级数据口径</h2>
+        <p class="goal">数据就绪页不再做侧边栏，整页就是 A 的调整与确认：文件契约、默认收起的数据预览、自动 + AI 辅助的类型判定、目标 / 正类、去重、哨兵。</p>
+
+        <div class="note-block">
+          <h3>页面结构</h3>
+          <ul>
+            <li>文件契约 + 可折叠数据预览（默认收起）</li>
+            <li>类型判定全宽：自动判定打底，右侧“开启 AI 判定”只在“改为”列给建议</li>
+            <li>AI 建议需人工核对，随底部“应用数据口径”一起写入 A</li>
+            <li>数据口径在左、目标与正类在右</li>
+            <li>应用后进入意图页；再次应用会回意图页</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>摘要卡</h3>
+          <ul>
+            <li>意图页、变量与方案页共用同一尺寸的 A 摘要卡</li>
+            <li>只报告当前 A：文件、目标、正类、样本、分组</li>
+            <li>唯一按钮“调整数据与口径”，直接回到本页</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>状态覆盖</h3>
+          <ul>
+            <li>未上传：上传区 + 单表 / 行级 / 二分类 / 有标签四条要求，不生成 A</li>
+            <li>文件失败：单表、列名唯一、可解析逐项判定，不生成 A_i</li>
+            <li>目标不合法：非二分类 / 正类未定，目标卡替换为错误块，禁止应用</li>
+            <li>目标缺失 blocked：超过 40% 硬阻断，隐藏“直接去意图”，禁止应用</li>
+            <li>类型非法：非法覆盖标红划掉，提示允许类型，禁止应用</li>
+            <li>AI 未配置：按钮禁用，自动判定不受影响，仍可应用 A</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>想请你确认</h3>
+          <ul>
+            <li>数据预览默认收起后，是否还需要在文件卡上给一个“先看一眼数据”的入口？</li>
+            <li>AI 判定按钮默认关闭、点击后只填“改为”列，这个强度是否合适？</li>
+            <li>AI 建议是否需要逐列勾选确认，而不是整表一次性应用？</li>
+          </ul>
+        </div>
+
+        <a class="open-link" href="04_data.html" target="_blank">单独打开项目级口径页 ↗</a>
+      </div>
+
+      <div class="preview">
+        <div class="preview-bar">
+          <span>1440 × auto · 约 60% 缩放预览</span>
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+        </div>
+        <div class="preview-clip data">
+          <div class="scaler data">
+            <iframe src="04_data.html" title="项目级数据口径页草图"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="review">
+      <div class="notes">
+        <div class="index">03 / INTENT</div>
+        <h2>意图页</h2>
+        <p class="goal">选意图之前先检查 A 是否已确认；没有确认就弹出闸门，确认后才允许进入变量与方案。</p>
+
+        <div class="note-block">
+          <h3>卡片信息</h3>
+          <ul>
+            <li>标题 + 一句问题示例</li>
+            <li>方法标签：让用户知道背后不是黑箱</li>
+            <li>状态：可用 / 即将支持</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>页面骨架</h3>
+          <ul>
+            <li>左侧：当前数据集摘要 + A 状态 + 调整入口，与变量页同尺寸</li>
+            <li>主区：2×2 意图卡 + 闸门提示</li>
+            <li>A 未确认时，点击“开始比较”先弹确认闸门</li>
+            <li>确认后进入“变量与方案”，不再跳方案页</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>想请你确认</h3>
+          <ul>
+            <li>闸门是直接跳到 A 页，还是先弹提示再跳？</li>
+            <li>A 未确认时是否允许先浏览意图卡？</li>
+            <li>意图卡和侧栏的玻璃感是否过重？</li>
+          </ul>
+        </div>
+
+        <a class="open-link" href="02_intent.html" target="_blank">单独打开意图页 ↗</a>
+      </div>
+
+      <div class="preview">
+        <div class="preview-bar">
+          <span>1440 × auto · 约 60% 缩放预览</span>
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+        </div>
+        <div class="preview-clip intent">
+          <div class="scaler intent">
+            <iframe src="02_intent.html" title="意图页草图"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="review">
+      <div class="notes">
+        <div class="index">04 / VARIABLES & PLAN</div>
+        <h2>变量与方案</h2>
+        <p class="goal">变量选择和方案确认合并成一页：上方选变量，点“生成方案”后，确认内容直接在下方展开。</p>
+
+        <div class="note-block">
+          <h3>合并结构</h3>
+          <ul>
+            <li>左侧 A 摘要卡与意图页同尺寸、同字段</li>
+            <li>上：分组变量、被检验变量、比较方面</li>
+            <li>中：生成方案按钮 + 失效提示</li>
+            <li>下：方法、理由、B 值、前提、警示、开始计算</li>
+            <li>不再生成独立的方案确认页</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>失效规则</h3>
+          <ul>
+            <li>修改变量或比较方面后，下方方案标记“已失效”</li>
+            <li>必须重新生成方案，不能沿用旧方案</li>
+            <li>勾选分析前警示后，才允许开始计算</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>想请你确认</h3>
+          <ul>
+            <li>变量表单在上、方案在下的节奏是否合适？</li>
+            <li>方案失效用顶部提示还是覆盖层？</li>
+            <li>警示是否默认展开？</li>
+          </ul>
+        </div>
+
+        <a class="open-link" href="05_var_scheme.html" target="_blank">单独打开变量与方案页 ↗</a>
+      </div>
+
+      <div class="preview">
+        <div class="preview-bar">
+          <span>1440 × auto · 约 60% 缩放预览</span>
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+        </div>
+        <div class="preview-clip var">
+          <div class="scaler var">
+            <iframe src="05_var_scheme.html" title="变量与方案页草图"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="review">
+      <div class="notes">
+        <div class="index">05 / RESULT</div>
+        <h2>结果页</h2>
+        <p class="goal">把“结论”和“支撑”分开：主结论先给判断，探索性检验单独放，前提 / 口径 / 方法与证据收进可信支撑；并补齐加载、失败、阻断与失效状态。</p>
+
+        <div class="note-block">
+          <h3>分选栏</h3>
+          <ul>
+            <li>主结论（对应原本的“结果”）</li>
+            <li>探索性检验（对应原本的“稳健性”）</li>
+            <li>可信支撑（前提 + 口径 + 方法与证据）</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>页面结构</h3>
+          <ul>
+            <li>主结论：结论句 + 4 个指标 + CI + 说明 / 边界</li>
+            <li>探索性：口径 + α + 三方法卡 + 左大零分布图 / 右翻转矩阵（点卡切换）</li>
+            <li>可信支撑：前提 → 口径 → 方法与证据，自上而下</li>
+            <li>顶栏保留“数据与口径”入口，点击回到项目级口径页</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>状态覆盖</h3>
+          <ul>
+            <li>verified：正常结果，可下载报告与证据包</li>
+            <li>experimental：探索模式横幅，证据包按钮禁用，状态行改写</li>
+            <li>加载中：只显示步骤与进度，不显示任何中间数字</li>
+            <li>failed：错误码 + 事实标签，不生成证据，可重试</li>
+            <li>blocked：只写 run_status，列命中项，不输出统计量</li>
+            <li>A 失效：A_i 更新横幅，内容置灰，旧证据保留</li>
+            <li>证据写入失败：横幅 + 证据区内联错误，结果仍是 verified</li>
+          </ul>
+        </div>
+
+        <div class="note-block">
+          <h3>想请你确认</h3>
+          <ul>
+            <li>状态预览条放在页面顶部，会不会干扰评审？</li>
+            <li>blocked 和 failed 是否都要给“重试 / 回去改”双出口？</li>
+            <li>A 失效时整页置灰，还是只锁下载与证据？</li>
+          </ul>
+        </div>
+
+        <a class="open-link" href="03_result.html" target="_blank">单独打开结果页 ↗</a>
+      </div>
+
+      <div class="preview">
+        <div class="preview-bar">
+          <span>可点击切换 Tab · 1440 × auto · 约 60% 缩放预览</span>
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+        </div>
+        <div class="preview-clip result">
+          <div class="scaler result">
+            <iframe src="03_result.html" title="结果页草图"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+
+    <section class="tokens">
+      <h2>草案 token</h2>
+      <p class="sub">先给一版可落地的颜色和字号；等页面方向确认后，再写进 `ui/theme.py`。</p>
+
+      <div class="token-grid">
+        <div class="swatches">
+          <div class="swatch">
+            <div class="chip" style="background:linear-gradient(135deg,#e7f6f2,#e6eefb 55%,#f7efe4)"></div>
+            <b>渐变底</b><span>TEAL / BLUE / SAND</span>
+          </div>
+          <div class="swatch">
+            <div class="chip" style="background:#ffffff"></div>
+            <b>卡片</b><span>#FFFFFF</span>
+          </div>
+          <div class="swatch">
+            <div class="chip" style="background:#e2e8f0"></div>
+            <b>边框</b><span>#E2E8F0</span>
+          </div>
+          <div class="swatch">
+            <div class="chip" style="background:#123a5c"></div>
+            <b>主色</b><span>#123A5C</span>
+          </div>
+          <div class="swatch">
+            <div class="chip" style="background:#0f766e"></div>
+            <b>强调色</b><span>#0F766E</span>
+          </div>
+          <div class="swatch">
+            <div class="chip" style="background:#10233b"></div>
+            <b>正文</b><span>#10233B</span>
+          </div>
+        </div>
+
+        <ul class="type-list">
+          <li><b class="sample">结论先写清楚</b><span class="mono">30–54 / 700</span></li>
+          <li><b>页面标题</b><span class="mono">30 / 700</span></li>
+          <li><b>卡片标题</b><span class="mono">21 / 600</span></li>
+          <li><b>正文</b><span class="mono">13 / 400</span></li>
+          <li><b>辅助文字</b><span class="mono">10–11 / 400</span></li>
+          <li><b>数字</b><span class="mono">Cambria / 24–26</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      <div>统计检验助手 · UI 草图评审板 v0.19</div>
+      <div>设计文件只放 <b>项目UI设计/</b>；代码与运行产物不进这里。</div>
+    </footer>
+  </div>
+
+</body>
+</html>

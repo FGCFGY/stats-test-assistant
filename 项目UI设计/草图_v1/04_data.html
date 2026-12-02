@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计检验助手 · 项目级数据口径 v0.8</title>
+<style>
+  :root {
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #e2e8f0;
+    --primary: #123a5c;
+    --primary-2: #1d5b8a;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --ok: #15803d;
+    --ok-soft: #e9f6ee;
+    --warn: #b45309;
+    --warn-soft: #fdf3e3;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    background-color: #f4f8fb;
+    background-image:
+      radial-gradient(rgba(16, 35, 59, .045) 0.55px, transparent 0.55px),
+      radial-gradient(1200px 800px at 6% -8%, rgba(120, 219, 200, .34), transparent 60%),
+      radial-gradient(1000px 700px at 98% 2%, rgba(126, 166, 236, .30), transparent 62%),
+      radial-gradient(900px 650px at 14% 102%, rgba(247, 201, 152, .22), transparent 64%),
+      radial-gradient(1000px 700px at 90% 98%, rgba(172, 178, 235, .24), transparent 66%),
+      linear-gradient(160deg, #f7fbfd 0%, #eef5f9 45%, #f8f4ee 100%);
+    background-size: 18px 18px, auto, auto, auto, auto, auto;
+    background-attachment: fixed;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  .num { font-family: "Cambria", "Times New Roman", Georgia, serif; font-variant-numeric: tabular-nums; }
+  .mono { font-family: Consolas, "SFMono-Regular", monospace; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    border-bottom: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(255, 255, 255, .58);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    box-shadow: 0 1px 0 rgba(16, 35, 59, .03);
+  }
+  .topbar-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; text-decoration: none; white-space: nowrap; }
+  .back:hover { color: var(--ink); }
+  .divider { width: 1px; height: 18px; background: rgba(148, 163, 184, .35); }
+  .brand-mini { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+    color: #fff; background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    font-size: 11px; font-weight: 700;
+  }
+  .brand-mini span { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .page-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .data-chip {
+    display: inline-flex; align-items: center; gap: 7px; max-width: 320px;
+    padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .85); border-radius: 999px;
+    background: rgba(255, 255, 255, .62); color: var(--muted); font-size: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .data-chip::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 30px 0 18px; }
+  .kicker { color: var(--faint); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; }
+  h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -.03em; line-height: 1.2; }
+  .page-sub { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.8; }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+    border: 1px solid rgba(21, 128, 61, .2); border-radius: 999px;
+    background: rgba(233, 246, 238, .85); color: var(--ok); font-size: 10px;
+  }
+  .status-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+  .status-pill.warn { color: var(--warn); background: var(--warn-soft); border-color: rgba(180, 83, 9, .18); }
+  .status-pill.warn::before { background: var(--warn); }
+
+  .stepper {
+    display: flex; align-items: center; gap: 8px; margin-top: 16px;
+    padding: 5px 8px; border: 1px solid rgba(255, 255, 255, .8); border-radius: 999px;
+    background: rgba(255, 255, 255, .5); backdrop-filter: blur(12px);
+    width: fit-content; max-width: 100%;
+  }
+  .step { padding: 5px 9px; border-radius: 999px; color: var(--faint); font-size: 9.5px; white-space: nowrap; }
+  .step.active { color: var(--accent); background: #fff; box-shadow: 0 3px 10px rgba(16, 35, 59, .07); }
+  .step-line { width: 14px; height: 1px; background: rgba(148, 163, 184, .38); }
+
+  .glass-card {
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, .86);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .68);
+    backdrop-filter: blur(16px) saturate(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(1.05);
+    box-shadow: 0 14px 36px rgba(16, 35, 59, .06);
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+  .card-head h2 { margin: 5px 0 4px; font-size: 20px; letter-spacing: -.02em; }
+  .card-head h3 { margin: 0 0 9px; font-size: 12px; }
+  .card-head p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+
+  .file-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .file-name { margin: 7px 0 0; font-size: 12px; font-weight: 600; }
+  .file-name span { margin-left: 8px; color: var(--muted); font-size: 9.5px; font-weight: 400; }
+  .fingerprint { margin: 7px 0 0; color: var(--faint); font-size: 9px; }
+  .file-checks { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .file-check {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px;
+    border: 1px solid rgba(21, 128, 61, .16); border-radius: 7px;
+    background: rgba(233, 246, 238, .65); color: var(--ok); font-size: 9px;
+  }
+  .file-check::before { content: "✓"; font-size: 9px; }
+
+  .main-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; margin-top: 14px; align-items: start; }
+  .left-stack, .right-stack { display: flex; flex-direction: column; gap: 14px; }
+
+  .preview-card {
+    margin-top: 14px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .preview-card summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 18px 20px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .preview-card summary::-webkit-details-marker { display: none; }
+  .preview-card summary h2 { margin: 5px 0 4px; font-size: 20px; letter-spacing: -.02em; }
+  .preview-card summary p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+  .preview-summary-right { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 8.5px; }
+  .chevron { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, .3); display: grid; place-items: center; font-size: 10px; transition: transform .18s ease; }
+  .preview-card[open] .chevron { transform: rotate(180deg); }
+  .preview-body { padding: 0 20px 18px; }
+
+  .types-card { margin-top: 14px; }
+  .type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px 18px;
+    margin-top: 13px;
+  }
+  .type-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid rgba(226, 232, 240, .8);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .5);
+    font-size: 9.5px;
+  }
+  .type-item .name { min-width: 72px; }
+  .type-item .source { margin-left: auto; color: var(--faint); font-size: 8.5px; }
+
+  .type-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ai-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 28px; padding: 0 10px;
+    border: 1px solid rgba(15, 118, 110, .24); border-radius: 7px;
+    background: var(--accent-soft); color: var(--accent);
+    font-family: inherit; font-size: 9px; font-weight: 600; cursor: pointer;
+  }
+  .ai-btn:hover { background: #dcf0ec; }
+  .ai-btn.active { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .ai-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .ai-hint { margin-top: 8px; color: var(--faint); font-size: 8.5px; line-height: 1.7; }
+  .ai-hint strong { color: var(--accent); font-weight: 500; }
+
+  .type-edit-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9px; }
+  .type-edit-table th {
+    padding: 7px 8px; text-align: left; color: var(--muted); font-weight: 500;
+    background: rgba(248, 250, 252, .8); border-bottom: 1px solid rgba(226, 232, 240, .9);
+  }
+  .type-edit-table td { padding: 7px 8px; border-bottom: 1px dashed rgba(148, 163, 184, .2); }
+  .type-edit-table tr:last-child td { border-bottom: none; }
+  .type-edit-table td:last-child { text-align: right; color: var(--faint); }
+  .override {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
+    min-width: 92px; padding: 4px 7px;
+    border: 1px solid rgba(148, 163, 184, .3); border-radius: 5px;
+    background: rgba(255, 255, 255, .7); color: var(--faint); font-size: 8.5px;
+  }
+  .override.suggested { color: var(--accent); border-color: rgba(15, 118, 110, .3); background: var(--accent-soft); }
+
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 14px;
+    align-items: start;
+  }
+
+  .preview-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 9.5px; overflow: hidden; border: 1px solid rgba(226, 232, 240, .9); border-radius: 8px; }
+  .preview-table th { padding: 7px 8px; text-align: left; color: var(--muted); background: rgba(248, 250, 252, .85); font-weight: 500; white-space: nowrap; }
+  .preview-table td { padding: 6px 8px; border-top: 1px dashed rgba(148, 163, 184, .2); white-space: nowrap; }
+  .preview-table tbody tr:hover { background: rgba(231, 244, 241, .3); }
+  .pill { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 8px; }
+  .pill.pos { color: var(--accent); background: var(--accent-soft); }
+  .pill.neg { color: var(--muted); background: rgba(148, 163, 184, .12); }
+  .table-foot { margin-top: 8px; color: var(--faint); font-size: 8.5px; line-height: 1.7; }
+
+  .type-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9px; }
+  .type-table td { padding: 6px 4px; border-bottom: 1px dashed rgba(148, 163, 184, .2); }
+  .type-table td:last-child { text-align: right; color: var(--faint); }
+  .type-badge { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 8px; }
+  .type-badge.continuous { color: #1d5b8a; background: rgba(223, 238, 250, .8); }
+  .type-badge.binary { color: var(--primary); background: rgba(226, 232, 240, .7); }
+  .type-badge.categorical { color: var(--warn); background: var(--warn-soft); }
+  .type-badge.count { color: #6b4fa1; background: rgba(233, 228, 247, .8); }
+  .text-link { color: var(--accent); font-size: 9px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .text-link:hover { text-decoration: underline; }
+
+  .field { margin-top: 13px; }
+  .field label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 9.5px; }
+  .field small { display: block; margin-top: 4px; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+  .fake-select {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 9px; border: 1px solid rgba(148, 163, 184, .38); border-radius: 7px;
+    background: rgba(255, 255, 255, .7); font-size: 10px;
+  }
+  .fake-select svg { color: var(--faint); }
+  .segmented { display: flex; gap: 3px; padding: 3px; border: 1px solid rgba(148, 163, 184, .3); border-radius: 7px; background: rgba(248, 250, 252, .6); }
+  .segmented span { flex: 1; padding: 6px 8px; border-radius: 5px; text-align: center; color: var(--muted); font-size: 9px; }
+  .segmented .active { color: var(--primary); background: #fff; box-shadow: 0 3px 9px rgba(16, 35, 59, .06); font-weight: 600; }
+
+  .check-line { display: flex; align-items: center; gap: 7px; padding: 6px 0; border-bottom: 1px dashed rgba(148, 163, 184, .22); color: var(--muted); font-size: 9px; }
+  .check-line:last-child { border-bottom: none; }
+  .check-line b { margin-left: auto; color: var(--ok); font-size: 8.5px; font-weight: 500; }
+  .check-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+  .group-block { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, .26); }
+  .group-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 9px; }
+  .group-head b { color: var(--ink); font-weight: 500; }
+  .dist-bar { display: flex; height: 8px; margin-top: 8px; border-radius: 999px; background: rgba(148, 163, 184, .18); overflow: hidden; }
+  .dist-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #3aa99a); }
+  .group-legend { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; color: var(--faint); font-size: 8px; }
+  .group-legend b { display: block; color: var(--ink); font-size: 10px; font-weight: 500; }
+
+  .drawer-section { padding-top: 13px; margin-top: 13px; border-top: 1px dashed rgba(148, 163, 184, .26); }
+  .drawer-section:first-of-type { padding-top: 0; margin-top: 0; border-top: none; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 9.5px; }
+  .toggle { width: 32px; height: 18px; border-radius: 999px; background: rgba(148, 163, 184, .35); position: relative; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(16, 35, 59, .15); }
+  .disabled-input { margin-top: 8px; padding: 7px 9px; border: 1px solid rgba(148, 163, 184, .26); border-radius: 6px; background: rgba(248, 250, 252, .55); color: var(--faint); font-size: 8.5px; }
+  .hint { margin: 7px 0 0; color: var(--faint); font-size: 8.5px; line-height: 1.7; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 38px; padding: 0 15px; border-radius: 8px; border: 1px solid transparent;
+    appearance: none; -webkit-appearance: none;
+    font-family: inherit; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn-primary { color: #fff; background: var(--primary); }
+  .btn-primary:hover { background: #0d2f4b; transform: translateY(-1px); }
+  .btn-secondary { color: var(--ink); background: rgba(255, 255, 255, .72); border-color: rgba(148, 163, 184, .38); }
+  .btn-block { width: 100%; margin-top: 16px; }
+
+  .action-bar {
+    position: sticky; bottom: 16px; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
+    margin-top: 14px; padding: 12px 16px;
+    border: 1px solid rgba(255, 255, 255, .88); border-radius: 12px;
+    background: rgba(255, 255, 255, .74); backdrop-filter: blur(16px);
+    box-shadow: 0 14px 34px rgba(16, 35, 59, .09);
+  }
+  .action-bar .label { display: block; color: var(--faint); font-size: 8.5px; }
+  .action-bar .value { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; }
+  .action-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(16, 35, 59, .24); backdrop-filter: blur(3px);
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    width: min(430px, 90vw); padding: 22px;
+    border: 1px solid rgba(255, 255, 255, .9); border-radius: 14px;
+    background: rgba(255, 255, 255, .95); box-shadow: 0 24px 70px rgba(16, 35, 59, .18);
+  }
+  .modal h2 { margin: 6px 0 8px; font-size: 20px; letter-spacing: -.02em; }
+  .modal p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.85; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  /* ---------- state preview (sketch only) ---------- */
+  .state-bar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin: 4px 0 14px; padding: 8px 12px;
+    border: 1px dashed rgba(148, 163, 184, .45); border-radius: 10px;
+    background: rgba(255, 255, 255, .45); color: var(--faint); font-size: 9px;
+  }
+  .state-bar strong { color: var(--muted); font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+  .state-btn {
+    padding: 4px 9px; border: 1px solid rgba(148, 163, 184, .32); border-radius: 999px;
+    background: rgba(255, 255, 255, .72); color: var(--muted);
+    font-family: inherit; font-size: 9px; cursor: pointer;
+  }
+  .state-btn:hover { border-color: rgba(15, 118, 110, .35); color: var(--accent); }
+  .state-btn.active { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .state-btn[data-state="blocked"].active { background: var(--warn); border-color: var(--warn); }
+  .state-btn[data-state="targetbad"].active,
+  .state-btn[data-state="typebad"].active { background: #b42318; border-color: #b42318; }
+  .state-note { margin-left: auto; }
+
+  .status-pill[hidden] { display: none; }
+  .data-chip[hidden] { display: none; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+  .ai-btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+  .state-banner {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-top: 0; margin-bottom: 14px; padding: 12px 14px;
+    border-radius: 10px; font-size: 10.5px; line-height: 1.75;
+  }
+  .state-banner[hidden] { display: none; }
+  .state-banner.warn { border: 1px solid rgba(180, 83, 9, .2); background: rgba(253, 243, 227, .82); color: var(--warn); }
+  .state-banner.danger { border: 1px solid rgba(180, 35, 24, .2); background: #fdf0ef; color: #b42318; }
+  .state-banner.info { border: 1px solid rgba(29, 91, 138, .18); background: rgba(223, 238, 250, .6); color: var(--primary-2); }
+  .state-banner b { display: block; margin-bottom: 2px; font-size: 11px; }
+
+  #aShell[hidden], .state-view[hidden] { display: none; }
+
+  .state-card {
+    margin: 0 0 14px; padding: 26px 28px;
+    border: 1px solid rgba(255, 255, 255, .9); border-radius: 16px;
+    background: rgba(255, 255, 255, .8);
+    backdrop-filter: blur(18px) saturate(1.05);
+    -webkit-backdrop-filter: blur(18px) saturate(1.05);
+    box-shadow: 0 22px 56px rgba(16, 35, 59, .08);
+  }
+  .state-card h2 { margin: 10px 0 8px; font-size: 24px; letter-spacing: -.02em; }
+  .state-card > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.85; }
+  .state-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .state-foot { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(148, 163, 184, .28); color: var(--faint); font-size: 9.5px; line-height: 1.7; }
+
+  .upload-zone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    margin-top: 16px; padding: 30px 20px;
+    border: 1.5px dashed rgba(15, 118, 110, .35); border-radius: 12px;
+    background: rgba(231, 244, 241, .35); text-align: center;
+  }
+  .upload-icon {
+    width: 34px; height: 34px; margin-bottom: 2px; border-radius: 10px;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+    font-size: 16px; font-weight: 700;
+  }
+  .upload-zone b { font-size: 12px; font-weight: 600; }
+  .upload-zone span { color: var(--faint); font-size: 9.5px; }
+
+  .req-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .req-grid div { padding: 10px 11px; border: 1px dashed rgba(148, 163, 184, .3); border-radius: 8px; }
+  .req-grid b { display: block; font-size: 10px; }
+  .req-grid span { display: block; margin-top: 3px; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+
+  .contract-list { margin: 14px 0 0; padding: 0; list-style: none; }
+  .contract-list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px dashed rgba(148, 163, 184, .24); }
+  .contract-list li:last-child { border-bottom: none; }
+  .contract-list .mark { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; }
+  .contract-list .mark.bad { background: #fdf0ef; color: #b42318; }
+  .contract-list .mark.ok { background: var(--ok-soft); color: var(--ok); }
+  .contract-list b { display: block; font-size: 10.5px; }
+  .contract-list small { display: block; margin-top: 3px; color: var(--muted); font-size: 9.5px; line-height: 1.65; }
+
+  .error-lines { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(180, 35, 24, .2); border-radius: 9px; background: rgba(253, 240, 239, .7); }
+  .error-lines[hidden] { display: none; }
+  .error-line { display: flex; gap: 8px; padding: 4px 0; color: #b42318; font-size: 9.5px; line-height: 1.65; }
+  .error-line .bad { flex: none; font-weight: 700; }
+
+  .override.invalid {
+    color: #b42318; border-color: rgba(180, 35, 24, .35);
+    background: #fdf0ef; text-decoration: line-through;
+  }
+  .ai-hint.danger { color: #b42318; }
+  .ai-hint[hidden] { display: none; }
+
+  @media (max-width: 980px) {
+    .page-head { align-items: flex-start; flex-direction: column; }
+    .file-card { align-items: flex-start; flex-direction: column; }
+    .main-grid { grid-template-columns: 1fr; }
+    .data-chip { display: none; }
+    .stepper { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="left">
+        <a class="back" href="02_intent.html">← 返回意图</a>
+        <span class="divider"></span>
+        <div class="brand-mini">
+          <div class="brand-mark">统</div>
+          <span>统计检验助手</span>
+        </div>
+        <span class="divider"></span>
+        <span class="page-title">数据与口径</span>
+      </div>
+      <span class="data-chip" id="dataChip">credit_risk_numeric.csv · 30,120 × 11</span>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <section class="page-head">
+      <div>
+        <div class="kicker">Step 01 · Project-level data prep · A</div>
+        <h1>项目级数据口径</h1>
+        <p class="page-sub">这是所有任务卡共用的 A 层：目标 / 正类、类型、去重、哨兵。确认后进入分析意图。</p>
+
+        <div class="stepper">
+          <span class="step active">01 数据与口径</span>
+          <span class="step-line"></span>
+          <span class="step">02 分析意图</span>
+          <span class="step-line"></span>
+          <span class="step">03 变量与方案</span>
+          <span class="step-line"></span>
+          <span class="step">04 结果</span>
+        </div>
+      </div>
+
+      <div class="head-actions">
+        <span class="status-pill warn" id="changePill">有未应用的更改</span>
+        <span class="status-pill" id="aPill">A_i a1b2c3d4</span>
+      </div>
+    </section>
+
+    <div class="state-bar">
+      <strong>草图状态预览</strong>
+      <button class="state-btn active" data-state="ready">已就绪</button>
+      <button class="state-btn" data-state="empty">未上传</button>
+      <button class="state-btn" data-state="filefail">文件失败</button>
+      <button class="state-btn" data-state="targetbad">目标不合法</button>
+      <button class="state-btn" data-state="blocked">目标缺失 blocked</button>
+      <button class="state-btn" data-state="typebad">类型非法</button>
+      <button class="state-btn" data-state="aiunconfigured">AI 未配置</button>
+      <span class="state-note">仅供评审，正式界面不出现此栏</span>
+    </div>
+
+    <div id="aShell">
+
+    <div class="state-banner danger" id="bannerTargetBad" hidden>
+      <b>目标列不满足契约</b>
+      RiskStatus 有 3 个取值（0 / 1 / 2）。本项目只支持恰好二分类，当前不会生成 A_i，也不能进入意图页。
+    </div>
+
+    <div class="state-banner warn" id="bannerBlocked" hidden>
+      <b>目标缺失 41.2%，触发硬阻断</b>
+      目标缺失超过 40% 阈值：不生成正式证据包，也不进入意图页。blocked 只写入 run_status，不是结果状态。
+    </div>
+
+    <div class="state-banner danger" id="bannerTypeBad" hidden>
+      <b>类型覆盖非法：LoanPurpose → numeric</b>
+      允许的类型：continuous / count / binary / categorical / ordinal / id / constant / text / datetime。numeric 不在其中，不会写入 A，应用按钮保持禁用。
+    </div>
+
+    <div class="state-banner info" id="bannerAi" hidden>
+      <b>AI 判定未启用：未配置 API Key</b>
+      AI 只负责给类型建议，自动判定不受影响；配置 Key 后重启即可使用。
+    </div>
+
+    <div class="glass-card file-card">
+      <div>
+        <div class="kicker">File contract</div>
+        <p class="file-name">credit_risk_numeric.csv <span>CSV · UTF-8 · 30,120 行 × 11 列</span></p>
+        <p class="fingerprint">数据指纹 <b class="mono">a1b2c3d4e5f6</b></p>
+      </div>
+      <div class="file-checks">
+        <span class="file-check">单表</span>
+        <span class="file-check">列名唯一</span>
+        <span class="file-check">可解析</span>
+      </div>
+    </div>
+
+    <details class="glass-card preview-card">
+      <summary>
+        <div>
+          <div class="kicker">Preview</div>
+          <h2>数据预览</h2>
+          <p>只读原始数据；A 始终从原始数据重算。</p>
+        </div>
+        <div class="preview-summary-right">
+          <span>前 8 行 / 11 列</span>
+          <span class="chevron">⌄</span>
+        </div>
+      </summary>
+      <div class="preview-body">
+        <table class="preview-table">
+          <thead><tr><th>Age</th><th>Education</th><th>Income</th><th>LoanAmount</th><th>RiskStatus</th></tr></thead>
+          <tbody>
+            <tr><td>56</td><td>0.0</td><td>483,530</td><td>312,580</td><td><span class="pill neg">0</span></td></tr>
+            <tr><td>69</td><td>0.0</td><td>574,620</td><td>232,620</td><td><span class="pill neg">0</span></td></tr>
+            <tr><td>46</td><td>3.0</td><td>442,190</td><td>265,300</td><td><span class="pill pos">1</span></td></tr>
+            <tr><td>32</td><td>—</td><td>563,070</td><td>115,310</td><td><span class="pill neg">0</span></td></tr>
+            <tr><td>60</td><td>0.0</td><td>370,340</td><td>278,710</td><td><span class="pill neg">0</span></td></tr>
+            <tr><td>41</td><td>2.0</td><td>521,880</td><td>198,450</td><td><span class="pill pos">1</span></td></tr>
+            <tr><td>55</td><td>1.0</td><td>398,760</td><td>241,900</td><td><span class="pill neg">0</span></td></tr>
+            <tr><td>37</td><td>3.0</td><td>611,240</td><td>176,820</td><td><span class="pill pos">1</span></td></tr>
+          </tbody>
+        </table>
+        <div class="table-foot">缺失 236 行属于目标列 RiskStatus；目标缺失按 complete-case 排除，不填充。</div>
+      </div>
+    </details>
+
+    <div class="glass-card types-card">
+      <div class="card-head">
+        <div>
+          <div class="kicker">Column types</div>
+          <h3>类型判定</h3>
+          <p>先按列取值自动判定；AI 只给建议，人工检查后随“应用数据口径”一起写入 A。</p>
+        </div>
+        <div class="type-actions">
+          <a class="text-link" href="#">查看全部 11 列 →</a>
+          <button class="ai-btn" id="aiTypeBtn" type="button" aria-pressed="false">
+            <span class="ai-dot"></span><span class="ai-label">开启 AI 判定</span>
+          </button>
+        </div>
+      </div>
+
+      <table class="type-edit-table">
+        <thead>
+          <tr><th>列名</th><th>自动类型</th><th>改为</th><th>来源</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>RiskStatus</td>
+            <td><span class="type-badge binary">binary</span></td>
+            <td><span class="override">—</span></td>
+            <td>目标列</td>
+          </tr>
+          <tr>
+            <td>Age</td>
+            <td><span class="type-badge continuous">continuous</span></td>
+            <td><span class="override">保持自动</span></td>
+            <td>自动</td>
+          </tr>
+          <tr>
+            <td>Education</td>
+            <td><span class="type-badge categorical">categorical</span></td>
+            <td><span class="override">保持自动</span></td>
+            <td>自动</td>
+          </tr>
+          <tr>
+            <td>Gender</td>
+            <td><span class="type-badge binary">binary</span></td>
+            <td><span class="override">保持自动</span></td>
+            <td>自动</td>
+          </tr>
+          <tr>
+            <td>Income</td>
+            <td><span class="type-badge continuous">continuous</span></td>
+            <td><span class="override">保持自动</span></td>
+            <td>自动</td>
+          </tr>
+          <tr>
+            <td>CreditScore</td>
+            <td><span class="type-badge count">count</span></td>
+            <td><span class="override" id="creditOverride">保持自动</span></td>
+            <td id="creditSource">自动</td>
+          </tr>
+          <tr id="typeBadRow" hidden>
+            <td>LoanPurpose</td>
+            <td><span class="type-badge categorical">categorical</span></td>
+            <td><span class="override invalid">numeric</span></td>
+            <td>人工</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="ai-hint" id="aiTypeHint">AI 只接收列名与少量样例 / 统计量，不发送全量数据；建议只填入“改为”列，人工确认后才写入 A。</p>
+      <p class="ai-hint danger" id="typeBadHint" hidden>numeric 不在允许类型内；改为合法类型或恢复自动判定后，应用按钮才会恢复。</p>
+    </div>
+
+    <div class="bottom-grid">
+      <div class="glass-card">
+        <div class="card-head"><h3>数据口径</h3><span class="status-pill">默认</span></div>
+
+        <div class="drawer-section">
+          <label style="color:var(--muted);font-size:9.5px;">行级去重</label>
+          <div class="segmented" style="margin-top:7px;"><span class="active">剔除重复行</span><span>保留重复行</span></div>
+          <div class="field">
+            <label>判断重复的 ID 列</label>
+            <div class="fake-select"><span>无 ID 列（按全部列判断）</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+          </div>
+          <p class="hint">全列完全重复 0 行；去重按原始值判断，发生在哨兵转换之前。</p>
+        </div>
+
+        <div class="drawer-section">
+          <div class="toggle-row"><span>启用哨兵码排除</span><span class="toggle"></span></div>
+          <div class="disabled-input">96, 98, -1, 0</div>
+          <p class="hint">默认关闭；只有确认这些码表示缺失时才开启。</p>
+        </div>
+
+        <div class="drawer-section">
+          <div class="toggle-row"><span>AI 解释（不属于 A）</span><span class="toggle"></span></div>
+          <p class="hint">AI 只写解释，不产出数字；开关不进入 A 配置。</p>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-head">
+          <div>
+            <div class="kicker">Target</div>
+            <h3>目标与正类</h3>
+          </div>
+          <span class="status-pill warn">待确认</span>
+        </div>
+
+        <div class="field">
+          <label>目标变量</label>
+          <div class="fake-select"><span>RiskStatus</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+          <small>候选 5 个二分类列；当前 RiskStatus 为 0 / 1。</small>
+        </div>
+
+        <div class="field">
+          <label>正类</label>
+          <div class="segmented"><span>0 非违约</span><span class="active">1 违约</span></div>
+          <small>映射：1 → 违约（正类），0 → 非违约。</small>
+        </div>
+
+        <div id="targetChecks">
+          <div class="check-line"><span class="check-dot"></span>恰好二分类 · 0 / 1<b>通过</b></div>
+          <div class="check-line"><span class="check-dot"></span>目标缺失 236 行 · complete-case<b>已排除</b></div>
+
+          <div class="group-block">
+            <div class="group-head"><span>分析样本</span><b class="num">29,884</b></div>
+            <div class="dist-bar"><i style="width:10%"></i></div>
+            <div class="group-legend"><span><b class="num">2,996</b>违约 · 10.0%</span><span><b class="num">26,888</b>非违约 · 90.0%</span></div>
+          </div>
+        </div>
+
+        <div class="error-lines" id="targetBad" hidden>
+          <div class="error-line"><span class="bad">✗</span>目标列 RiskStatus 有 3 个取值：0 / 1 / 2</div>
+          <div class="error-line"><span class="bad">✗</span>本项目只支持恰好二分类；请换目标列或先合并类别</div>
+          <div class="error-line"><span class="bad">✗</span>正类未确定，A_i 无法生成</div>
+        </div>
+
+        <div class="error-lines" id="targetBlocked" hidden>
+          <div class="error-line"><span class="bad">!</span>目标列缺失 12,412 / 30,120 = 41.2%</div>
+          <div class="error-line"><span class="bad">!</span>超过 40% 硬阈值：不生成正式证据包，不进入意图页</div>
+          <div class="error-line"><span class="bad">!</span>run_status = blocked（不是结果状态）</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <div>
+        <span class="label">下一步</span>
+        <span class="value" id="actionValue">应用 A 后进入分析意图</span>
+      </div>
+      <div class="action-actions">
+        <a class="btn btn-secondary" id="skipLink" href="02_intent.html">先不修改，直接去意图</a>
+        <button class="btn btn-primary" id="applyBtnBottom">应用数据口径 →</button>
+      </div>
+    </div>
+
+    </div><!-- /aShell -->
+
+    <section class="state-view" id="viewEmpty" hidden>
+      <div class="glass-card state-card">
+        <div class="kicker">No dataset · A not created</div>
+        <h2>先上传一份单表数据</h2>
+        <p>项目只接受一张行级表；上传并通过文件契约后，才进入目标与类型确认，最后生成 A。</p>
+        <div class="upload-zone">
+          <div class="upload-icon">↑</div>
+          <b>把 CSV 拖到这里，或点击选择文件</b>
+          <span>CSV · UTF-8 / GBK · 单表 · 列名唯一</span>
+        </div>
+        <div class="req-grid">
+          <div><b>单表</b><span>不支持多 sheet、多文件拼接</span></div>
+          <div><b>行级数据</b><span>不支持时序 / 面板索引</span></div>
+          <div><b>二分类目标</b><span>目标列恰好 2 个取值</span></div>
+          <div><b>有标签</b><span>无标签数据不进入检验</span></div>
+        </div>
+        <div class="state-foot">未上传时不会生成 A_i，意图页与结果页也不可进入。</div>
+      </div>
+    </section>
+
+    <section class="state-view" id="viewFileFail" hidden>
+      <div class="glass-card state-card">
+        <div class="kicker">File contract · failed</div>
+        <h2>文件未通过契约检查</h2>
+        <p>credit_risk_raw.xlsx · 2 个 sheet · 11 列 · 30,120 行</p>
+        <ul class="contract-list">
+          <li>
+            <span class="mark bad">✗</span>
+            <div><b>单表</b><small>检测到 2 个 sheet：default_2024 / default_2025；请先合并为一张表。</small></div>
+          </li>
+          <li>
+            <span class="mark bad">✗</span>
+            <div><b>列名唯一</b><small>列名 Income 出现 2 次，无法确定使用哪一列；请先重命名。</small></div>
+          </li>
+          <li>
+            <span class="mark ok">✓</span>
+            <div><b>可解析</b><small>编码 UTF-8，全部行可读取，没有截断。</small></div>
+          </li>
+        </ul>
+        <div class="state-actions">
+          <button class="btn btn-primary">重新选择文件</button>
+          <button class="btn btn-secondary">查看格式要求</button>
+        </div>
+        <div class="state-foot">文件契约失败时不生成 A_i，也不保留半成品配置；修正后从原始文件重算。</div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="kicker">A changed · Invalidate analysis</div>
+      <h2>项目级数据口径已更新</h2>
+      <p>新的 A_i 会替换当前数据实例；已选的变量、方案和结果都会失效。旧证据保留，不删除。是否返回意图页重新开始？</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="modalCancel">留在此页</button>
+        <a class="btn btn-primary" href="02_intent.html">返回意图页</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const modal = document.getElementById("modalBackdrop");
+    const modalCancel = document.getElementById("modalCancel");
+    const applyBtn = document.getElementById("applyBtnBottom");
+
+    function applyA() {
+      const already = localStorage.getItem("a_confirmed") === "true";
+      localStorage.setItem("a_confirmed", "true");
+      if (already) {
+        modal.classList.remove("hidden");
+      } else {
+        window.location.href = "02_intent.html";
+      }
+    }
+
+    applyBtn.addEventListener("click", applyA);
+    modalCancel.addEventListener("click", () => modal.classList.add("hidden"));
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) modal.classList.add("hidden");
+    });
+
+    // 类型判定：AI 只往“改为”列填建议，必须人工确认后随 A 一起应用
+    const aiBtn = document.getElementById("aiTypeBtn");
+    const aiLabel = aiBtn.querySelector(".ai-label");
+    const aiHint = document.getElementById("aiTypeHint");
+    const creditOverride = document.getElementById("creditOverride");
+    const creditSource = document.getElementById("creditSource");
+    const defaultHint = aiHint.textContent;
+    let aiOn = false;
+
+    aiBtn.addEventListener("click", () => {
+      aiOn = !aiOn;
+      aiBtn.classList.toggle("active", aiOn);
+      aiBtn.setAttribute("aria-pressed", String(aiOn));
+      aiLabel.textContent = aiOn ? "AI 判定已开启" : "开启 AI 判定";
+      if (aiOn) {
+        creditOverride.textContent = "continuous";
+        creditOverride.classList.add("suggested");
+        creditSource.textContent = "AI 建议";
+        aiHint.innerHTML =
+          "<strong>AI 建议修改 1 列：</strong>CreditScore → continuous（取值 300–850，近似连续）。" +
+          "请人工核对；点底部“应用数据口径”后才写入 A。";
+      } else {
+        creditOverride.textContent = "保持自动";
+        creditOverride.classList.remove("suggested");
+        creditSource.textContent = "自动";
+        aiHint.textContent = defaultHint;
+      }
+    });
+
+    // ---------- 数据页状态预览（仅草图） ----------
+    const aShell = document.getElementById("aShell");
+    const dataChip = document.getElementById("dataChip");
+    const viewEmpty = document.getElementById("viewEmpty");
+    const viewFileFail = document.getElementById("viewFileFail");
+    const changePill = document.getElementById("changePill");
+    const aPill = document.getElementById("aPill");
+    const actionValue = document.getElementById("actionValue");
+    const skipLink = document.getElementById("skipLink");
+    const targetChecks = document.getElementById("targetChecks");
+    const targetBad = document.getElementById("targetBad");
+    const targetBlocked = document.getElementById("targetBlocked");
+    const typeBadRow = document.getElementById("typeBadRow");
+    const typeBadHint = document.getElementById("typeBadHint");
+    const stateButtons = document.querySelectorAll(".state-btn[data-state]");
+    const stateBanners = {
+      targetbad: document.getElementById("bannerTargetBad"),
+      blocked: document.getElementById("bannerBlocked"),
+      typebad: document.getElementById("bannerTypeBad"),
+      aiunconfigured: document.getElementById("bannerAi")
+    };
+    const pillText = {
+      ready: "有未应用的更改",
+      targetbad: "目标不合法",
+      blocked: "硬阻断",
+      typebad: "类型覆盖非法",
+      aiunconfigured: "有未应用的更改"
+    };
+    const actionText = {
+      ready: "应用 A 后进入分析意图",
+      aiunconfigured: "应用 A 后进入分析意图",
+      targetbad: "先修正目标与正类",
+      blocked: "阻断未解除，不能应用",
+      typebad: "先修正非法类型覆盖"
+    };
+
+    function resetAiSuggestion() {
+      aiOn = false;
+      aiBtn.classList.remove("active");
+      aiBtn.setAttribute("aria-pressed", "false");
+      aiLabel.textContent = "开启 AI 判定";
+      creditOverride.textContent = "保持自动";
+      creditOverride.classList.remove("suggested");
+      creditSource.textContent = "自动";
+      aiHint.textContent = defaultHint;
+    }
+
+    function setDataState(name, push = true) {
+      const noData = name === "empty" || name === "filefail";
+      aShell.hidden = noData;
+      dataChip.hidden = noData;
+      viewEmpty.hidden = name !== "empty";
+      viewFileFail.hidden = name !== "filefail";
+
+      Object.entries(stateBanners).forEach(([key, node]) => {
+        node.hidden = key !== name;
+      });
+
+      changePill.hidden = noData;
+      aPill.hidden = noData || !["ready", "aiunconfigured"].includes(name);
+      changePill.textContent = pillText[name] || pillText.ready;
+
+      const targetIssue = name === "targetbad" || name === "blocked";
+      targetChecks.hidden = targetIssue;
+      targetBad.hidden = name !== "targetbad";
+      targetBlocked.hidden = name !== "blocked";
+
+      typeBadRow.hidden = name !== "typebad";
+      typeBadHint.hidden = name !== "typebad";
+
+      const lock = ["targetbad", "blocked", "typebad"].includes(name);
+      applyBtn.disabled = lock;
+      skipLink.style.display = name === "blocked" ? "none" : "";
+      actionValue.textContent = actionText[name] || actionText.ready;
+
+      resetAiSuggestion();
+      aiBtn.disabled = name === "aiunconfigured";
+      if (name === "aiunconfigured") {
+        aiLabel.textContent = "AI 判定不可用";
+        aiHint.textContent = "未配置 API Key（config.local.json 缺失），AI 判定不可用；自动判定结果不受影响。";
+      }
+
+      stateButtons.forEach((button) => {
+        button.classList.toggle("active", button.dataset.state === name);
+      });
+
+      if (push) {
+        try {
+          history.replaceState(null, "", "#state-" + name);
+        } catch (error) {
+          /* file:// 预览下忽略 hash 写入失败 */
+        }
+      }
+    }
+
+    stateButtons.forEach((button) => {
+      button.addEventListener("click", () => setDataState(button.dataset.state));
+    });
+
+    const initialHash = location.hash;
+    const initialState = initialHash.startsWith("#state-") ? initialHash.slice(7) : "ready";
+    setDataState(initialState, false);
+  </script>
+</body>
+</html>

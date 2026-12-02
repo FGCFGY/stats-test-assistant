@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计检验助手 · 变量与方案 v0.1</title>
+<style>
+  :root {
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #e2e8f0;
+    --primary: #123a5c;
+    --primary-2: #1d5b8a;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --ok: #15803d;
+    --ok-soft: #e9f6ee;
+    --warn: #b45309;
+    --warn-soft: #fdf3e3;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    background-color: #f4f8fb;
+    background-image:
+      radial-gradient(rgba(16, 35, 59, .045) 0.55px, transparent 0.55px),
+      radial-gradient(1200px 800px at 6% -8%, rgba(120, 219, 200, .34), transparent 60%),
+      radial-gradient(1000px 700px at 98% 2%, rgba(126, 166, 236, .30), transparent 62%),
+      radial-gradient(900px 650px at 14% 102%, rgba(247, 201, 152, .22), transparent 64%),
+      radial-gradient(1000px 700px at 90% 98%, rgba(172, 178, 235, .24), transparent 66%),
+      linear-gradient(160deg, #f7fbfd 0%, #eef5f9 45%, #f8f4ee 100%);
+    background-size: 18px 18px, auto, auto, auto, auto, auto;
+    background-attachment: fixed;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  .num { font-family: "Cambria", "Times New Roman", Georgia, serif; font-variant-numeric: tabular-nums; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    border-bottom: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(255, 255, 255, .58);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    box-shadow: 0 1px 0 rgba(16, 35, 59, .03);
+  }
+  .topbar-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; text-decoration: none; white-space: nowrap; }
+  .back:hover { color: var(--ink); }
+  .divider { width: 1px; height: 18px; background: rgba(148, 163, 184, .35); }
+  .brand-mini { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+    color: #fff; background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    font-size: 11px; font-weight: 700;
+  }
+  .brand-mini span { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .page-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .data-chip {
+    display: inline-flex; align-items: center; gap: 7px; max-width: 320px;
+    padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .85); border-radius: 999px;
+    background: rgba(255, 255, 255, .62); color: var(--muted); font-size: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .data-chip::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+  .shell { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 24px; padding-top: 26px; padding-bottom: 60px; align-items: start; }
+  .sidebar { position: sticky; top: 90px; }
+
+  .side-card {
+    padding: 18px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .74);
+    backdrop-filter: blur(18px) saturate(1.08);
+    -webkit-backdrop-filter: blur(18px) saturate(1.08);
+    box-shadow: 0 18px 40px rgba(16, 35, 59, .08), inset 0 1px 0 rgba(255, 255, 255, .7);
+  }
+  .side-label { color: var(--faint); font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; }
+  .file-name { margin-top: 7px; font-size: 13px; font-weight: 600; }
+  .file-meta { margin-top: 4px; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+  .side-status {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 10px;
+    padding: 4px 8px; border: 1px solid rgba(21, 128, 61, .2); border-radius: 999px;
+    background: var(--ok-soft); color: var(--ok); font-size: 9px;
+  }
+  .side-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+  .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed rgba(148, 163, 184, .25); font-size: 9.5px; }
+  .kv span { color: var(--muted); }
+  .kv b { font-weight: 500; }
+  .side-btn {
+    display: flex; align-items: center; justify-content: center; height: 32px; margin-top: 13px;
+    border: 1px solid rgba(148, 163, 184, .38); border-radius: 7px;
+    background: rgba(255, 255, 255, .55); color: var(--ink);
+    font-size: 10px; font-weight: 500; text-decoration: none;
+  }
+  .side-btn:hover { background: #fff; border-color: rgba(15, 118, 110, .28); }
+  .side-note { margin-top: 12px; color: var(--faint); font-size: 8.5px; line-height: 1.7; }
+
+  .kicker { color: var(--faint); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
+  h1 { margin: 8px 0 6px; font-size: 28px; letter-spacing: -.03em; line-height: 1.2; }
+  .page-sub { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.8; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+    border: 1px solid rgba(21, 128, 61, .2); border-radius: 999px;
+    background: rgba(233, 246, 238, .85); color: var(--ok); font-size: 10px;
+  }
+  .status-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+
+  .glass-card {
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, .86);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .68);
+    backdrop-filter: blur(16px) saturate(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(1.05);
+    box-shadow: 0 14px 36px rgba(16, 35, 59, .06);
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+  .card-head h2 { margin: 5px 0 4px; font-size: 20px; letter-spacing: -.02em; }
+  .card-head p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 15px; }
+  .field label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 10px; }
+  .field small { display: block; margin-top: 5px; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+  .fake-select {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 10px; border: 1px solid rgba(148, 163, 184, .38); border-radius: 8px;
+    background: rgba(255, 255, 255, .68); font-size: 10.5px;
+  }
+  .fake-select svg { color: var(--faint); }
+  .segmented { display: flex; gap: 3px; padding: 3px; border: 1px solid rgba(148, 163, 184, .3); border-radius: 8px; background: rgba(248, 250, 252, .6); }
+  .segmented span { flex: 1; padding: 7px 9px; border-radius: 6px; text-align: center; color: var(--muted); font-size: 10px; }
+  .segmented .active { color: var(--primary); background: #fff; box-shadow: 0 3px 9px rgba(16, 35, 59, .06); font-weight: 600; }
+
+  .selection-actions { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(148, 163, 184, .28); }
+  .selection-actions span { color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid transparent;
+    appearance: none; -webkit-appearance: none;
+    font-family: inherit; font-size: 10.5px; font-weight: 600; text-decoration: none; cursor: pointer;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn-primary { color: #fff; background: var(--primary); }
+  .btn-primary:hover { background: #0d2f4b; transform: translateY(-1px); }
+  .btn.disabled { color: var(--faint); background: rgba(255, 255, 255, .55); border-color: rgba(148, 163, 184, .3); cursor: not-allowed; pointer-events: none; }
+
+  .scheme-section { margin-top: 14px; }
+  .scheme-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 10px; }
+  .scheme-head h2 { margin: 5px 0 2px; font-size: 19px; letter-spacing: -.02em; }
+  .scheme-head p { margin: 0; color: var(--muted); font-size: 9.5px; }
+  .scheme-card { padding: 20px; }
+  .method-row { display: flex; align-items: center; gap: 9px; }
+  .main-badge { padding: 3px 7px; border-radius: 999px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(15, 118, 110, .2); font-size: 9px; }
+  .method-row h3 { margin: 0; font-size: 18px; }
+  .plan-id { margin-left: auto; color: var(--faint); font-size: 8.5px; }
+  .why { margin: 11px 0 0; color: var(--muted); font-size: 10px; line-height: 1.9; }
+  .plan-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 14px; }
+  .plan-grid div { padding: 9px 10px; border: 1px solid rgba(226, 232, 240, .85); border-radius: 8px; background: rgba(255, 255, 255, .56); }
+  .plan-grid span { display: block; color: var(--faint); font-size: 8.5px; }
+  .plan-grid b { display: block; margin-top: 4px; font-size: 10.5px; font-weight: 500; }
+  .precondition-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
+  .precondition-row span { padding: 4px 7px; border-radius: 5px; font-size: 8.5px; }
+  .precondition-row .ok { color: var(--ok); background: var(--ok-soft); }
+  .precondition-row .warn { color: var(--warn); background: var(--warn-soft); }
+  .precondition-row .info { color: var(--primary-2); background: rgba(223, 238, 250, .7); }
+
+  .warning-box { margin-top: 14px; border: 1px solid rgba(180, 83, 9, .18); border-radius: 9px; background: rgba(253, 243, 227, .55); overflow: hidden; }
+  .warning-box summary { padding: 10px 12px; color: var(--warn); font-size: 9.5px; cursor: pointer; list-style: none; }
+  .warning-box summary::-webkit-details-marker { display: none; }
+  .warning-box summary::before { content: "▾ "; }
+  .warning-body { padding: 0 12px 12px; border-top: 1px dashed rgba(180, 83, 9, .18); }
+  .warning-body b { display: block; margin-top: 10px; font-size: 10px; }
+  .warning-body p { margin: 5px 0 0; color: var(--muted); font-size: 9.5px; line-height: 1.8; }
+  .ack { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; color: var(--muted); font-size: 9.5px; }
+  .ack input { accent-color: var(--warn); }
+
+  .scheme-actions { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed rgba(148, 163, 184, .28); }
+  .scheme-actions .hint { color: var(--faint); font-size: 8.5px; }
+  .text-link { color: var(--accent); font-size: 9.5px; font-weight: 600; text-decoration: none; }
+  .text-link:hover { text-decoration: underline; }
+
+  .invalidate-note { margin-top: 10px; color: var(--faint); font-size: 8.5px; line-height: 1.7; }
+
+  @media (max-width: 980px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .form-grid { grid-template-columns: 1fr; }
+    .plan-grid { grid-template-columns: 1fr 1fr; }
+    .data-chip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="left">
+        <a class="back" href="02_intent.html">← 返回意图</a>
+        <span class="divider"></span>
+        <div class="brand-mini">
+          <div class="brand-mark">统</div>
+          <span>统计检验助手</span>
+        </div>
+        <span class="divider"></span>
+        <span class="page-title">变量与方案</span>
+      </div>
+      <span class="data-chip">RiskStatus · Income · n=29,884</span>
+    </div>
+  </header>
+
+  <main class="container shell">
+
+    <aside class="sidebar">
+      <div class="side-card">
+        <div class="side-label">Current dataset · A</div>
+        <div class="file-name">credit_risk_numeric.csv</div>
+        <div class="file-meta">30,120 行 × 11 列 · A_i a1b2c3d4</div>
+        <div class="side-status">项目级口径已确认</div>
+
+        <div class="kv"><span>目标列</span><b>RiskStatus</b></div>
+        <div class="kv"><span>正类</span><b>1（违约）</b></div>
+        <div class="kv"><span>分析样本</span><b>29,884</b></div>
+        <div class="kv"><span>分组</span><b>2,996 / 26,888</b></div>
+
+        <a class="side-btn" href="04_data.html">调整数据与口径</a>
+        <div class="side-note">这里只报告当前 A 配置；变量选择不属于 A，改变量不会生成新的 A_i。</div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="page-head">
+        <div>
+          <div class="kicker">Step 03 · Variables & Plan</div>
+          <h1>选择变量与方案</h1>
+          <p class="page-sub">先选分组和被检验变量；生成方案后，确认内容直接出现在下方，不再跳新页面。</p>
+        </div>
+        <span class="status-pill">项目级口径已确认</span>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-head">
+          <div>
+            <div class="kicker">Analysis selection</div>
+            <h2>变量选择</h2>
+            <p>分组默认是目标变量；被检验变量只列出连续或计数列。</p>
+          </div>
+          <span style="color:var(--faint);font-size:9px;">比较 · 两组均值差异</span>
+        </div>
+
+        <div class="form-grid" id="variables">
+          <div class="field">
+            <label>分组变量</label>
+            <div class="fake-select">
+              <span>RiskStatus（binary，2 组）</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <small>正类组在前；结果页会显示原始标签和方向。</small>
+          </div>
+
+          <div class="field">
+            <label>被检验变量</label>
+            <div class="fake-select">
+              <span>Income（continuous，缺失 0.0%）</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <small>只列出连续 / 计数列，排除目标列和 ID / 常量列。</small>
+          </div>
+
+          <div class="field">
+            <label>比较方面</label>
+            <div class="segmented"><span class="active">平均水平（均值）</span></div>
+            <small>波动大小将在下一版开放。</small>
+          </div>
+        </div>
+
+        <div class="selection-actions">
+          <button class="btn btn-primary">生成方案 →</button>
+          <span>修改任意变量后，下方方案会失效，需要重新生成。</span>
+        </div>
+      </div>
+
+      <section class="scheme-section">
+        <div class="scheme-head">
+          <div>
+            <div class="kicker">Generated plan</div>
+            <h2>方案确认</h2>
+            <p>方案由规则匹配生成；用户只需要确认，不需要自己选检验。</p>
+          </div>
+          <span class="status-pill">已生成</span>
+        </div>
+
+        <div class="glass-card scheme-card">
+          <div class="method-row">
+            <span class="main-badge">主方法</span>
+            <h3>Welch t</h3>
+            <span class="plan-id">mean_diff_2group · v0.2</span>
+          </div>
+
+          <p class="why">
+            理由：两组独立样本均值比较，H0 为 mu1 = mu2；方差比 1.08，两组 n 均 ≥ 30，
+            偏度 1.12；Welch t 不要求方差齐，对非正态大样本稳健。
+          </p>
+
+          <div class="plan-grid">
+            <div><span>α</span><b>0.05 · 双侧</b></div>
+            <div><span>B 值</span><b>1000</b></div>
+            <div><span>分析样本</span><b class="num">29,884</b></div>
+            <div><span>分组</span><b>违约 2,996 / 非违约 26,888</b></div>
+          </div>
+
+          <div class="precondition-row">
+            <span class="ok">样本量 ✓</span>
+            <span class="ok">方差比 ✓</span>
+            <span class="warn">正态性 警示</span>
+            <span class="info">独立性 假设</span>
+          </div>
+
+          <details class="warning-box" open>
+            <summary>分析前警示信息（1 类待处理）</summary>
+            <div class="warning-body">
+              <b>正态性警示</b>
+              <p>Income 偏度 1.12；均值对极端值敏感。可以继续，但解释时建议同时报告中位数。</p>
+              <label class="ack"><input type="checkbox" id="ackWarning"> 我已知晓，继续</label>
+            </div>
+          </details>
+
+          <div class="scheme-actions">
+            <a class="btn btn-primary disabled" id="startBtn" href="03_result.html">开始计算</a>
+            <a class="text-link" href="#variables">修改上方变量</a>
+            <span class="hint">勾选警示后可开始计算</span>
+          </div>
+
+          <p class="invalidate-note">修改上方变量或比较方面后，本方案会标记为“已失效”，需要重新点击“生成方案”。</p>
+        </div>
+      </section>
+    </section>
+
+  </main>
+
+  <script>
+    const ack = document.getElementById("ackWarning");
+    const startBtn = document.getElementById("startBtn");
+
+    ack.addEventListener("change", () => {
+      startBtn.classList.toggle("disabled", !ack.checked);
+    });
+  </script>
+</body>
+</html>

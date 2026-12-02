@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计检验助手 · 结果页草图 v0.5</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --surface-2: #fbfcfe;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --primary: #123a5c;
+    --primary-2: #1d5b8a;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --ok: #15803d;
+    --ok-soft: #e9f6ee;
+    --warn: #b45309;
+    --warn-soft: #fdf3e3;
+    --danger: #b42318;
+    --danger-soft: #fdf0ef;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    background-color: #f4f8fb;
+    background-image:
+      radial-gradient(rgba(16, 35, 59, .045) 0.55px, transparent 0.55px),
+      radial-gradient(1200px 800px at 6% -8%, rgba(120, 219, 200, .34), transparent 60%),
+      radial-gradient(1000px 700px at 98% 2%, rgba(126, 166, 236, .30), transparent 62%),
+      radial-gradient(900px 650px at 14% 102%, rgba(247, 201, 152, .22), transparent 64%),
+      radial-gradient(1000px 700px at 90% 98%, rgba(172, 178, 235, .24), transparent 66%),
+      linear-gradient(160deg, #f7fbfd 0%, #eef5f9 45%, #f8f4ee 100%);
+    background-size: 18px 18px, auto, auto, auto, auto, auto;
+    background-attachment: fixed;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  .num { font-family: "Cambria", "Times New Roman", Georgia, serif; font-variant-numeric: tabular-nums; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(255, 255, 255, .58);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    box-shadow: 0 1px 0 rgba(16, 35, 59, .03);
+  }
+
+  .topbar-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; text-decoration: none; white-space: nowrap; }
+  .back:hover { color: var(--ink); }
+  .divider { width: 1px; height: 18px; background: rgba(148, 163, 184, .35); }
+
+  .brand-mini { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+    color: #fff; background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    font-size: 11px; font-weight: 700;
+  }
+  .brand-mini span { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .page-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+  .data-chip {
+    display: inline-flex; align-items: center; gap: 7px; max-width: 300px;
+    padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .85); border-radius: 999px;
+    background: rgba(255, 255, 255, .62); backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .data-chip::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .data-link {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px;
+    border: 1px solid rgba(255, 255, 255, .85); border-radius: 999px;
+    background: rgba(255, 255, 255, .58); color: var(--muted);
+    font-size: 10px; text-decoration: none;
+  }
+  .data-link:hover { color: var(--ink); background: rgba(255, 255, 255, .85); }
+
+  /* ---------- result head ---------- */
+  .result-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+    padding: 30px 0 18px;
+  }
+  .kicker { color: var(--faint); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; }
+  h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -.03em; line-height: 1.2; }
+  .result-meta { color: var(--muted); font-size: 11px; line-height: 1.8; }
+
+  .result-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+    border: 1px solid rgba(21, 128, 61, .2); border-radius: 999px;
+    background: rgba(233, 246, 238, .85); color: var(--ok); font-size: 10px;
+  }
+  .status-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; padding: 0 13px; border-radius: 8px; border: 1px solid transparent;
+    appearance: none; -webkit-appearance: none;
+    font-family: inherit; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn-primary { color: #fff; background: var(--primary); }
+  .btn-primary:hover { background: #0d2f4b; transform: translateY(-1px); }
+  .btn-secondary { color: var(--ink); background: rgba(255, 255, 255, .72); border-color: rgba(148, 163, 184, .38); }
+  .btn-secondary:hover { background: #fff; border-color: rgba(15, 118, 110, .28); }
+  .btn-sm { height: 30px; padding: 0 11px; font-size: 10px; }
+
+  /* ---------- tabs ---------- */
+  .tabs {
+    display: inline-flex; gap: 3px; padding: 4px; margin-bottom: 20px;
+    border: 1px solid rgba(255, 255, 255, .85); border-radius: 12px;
+    background: rgba(255, 255, 255, .5);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 24px rgba(16, 35, 59, .05);
+  }
+  .tab {
+    border: 0; background: transparent; padding: 9px 16px; border-radius: 9px;
+    color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--primary); background: #fff; box-shadow: 0 4px 14px rgba(16, 35, 59, .08); }
+
+  /* ---------- generic cards ---------- */
+  .glass-card {
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, .86);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .68);
+    backdrop-filter: blur(16px) saturate(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(1.05);
+    box-shadow: 0 14px 36px rgba(16, 35, 59, .06);
+  }
+  .glass-card h2 { margin: 6px 0 8px; font-size: 20px; letter-spacing: -.02em; }
+  .glass-card h3 { margin: 0 0 10px; font-size: 13px; }
+  .card-note { color: var(--faint); font-size: 9px; line-height: 1.7; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: panelIn .22s ease both; }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- main conclusion ---------- */
+  .conclusion-card {
+    position: relative;
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .78);
+    backdrop-filter: blur(18px) saturate(1.08);
+    -webkit-backdrop-filter: blur(18px) saturate(1.08);
+    box-shadow: 0 22px 56px rgba(16, 35, 59, .09);
+    overflow: hidden;
+  }
+  .conclusion-card::before {
+    content: ""; position: absolute; top: 0; left: 24px; right: 24px; height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, var(--accent), #3aa99a 45%, rgba(58, 169, 154, 0));
+  }
+  .conclusion-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+  .conclusion-top h2 { margin: 8px 0 8px; font-size: 24px; line-height: 1.4; letter-spacing: -.02em; }
+  .direction { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.8; }
+  .decision-badge {
+    flex: none; padding: 5px 10px; border: 1px solid rgba(21, 128, 61, .2);
+    border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: 10px;
+  }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+  .stat {
+    padding: 13px 14px; border: 1px solid rgba(226, 232, 240, .85); border-radius: 10px;
+    background: rgba(255, 255, 255, .58);
+  }
+  .stat span { display: block; color: var(--muted); font-size: 10px; }
+  .stat b { display: block; margin-top: 6px; font-size: 24px; line-height: 1.1; font-weight: 400; }
+  .stat small { display: block; margin-top: 4px; color: var(--faint); font-size: 9px; }
+
+  .ci-block { margin-top: 20px; }
+  .ci-head { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 10px; }
+  .ci-track {
+    position: relative; height: 8px; margin-top: 10px; border-radius: 999px;
+    background: rgba(226, 232, 240, .8);
+  }
+  .ci-band { position: absolute; top: 0; bottom: 0; left: 31%; width: 50%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #3aa99a); }
+  .ci-zero { position: absolute; top: -4px; bottom: -4px; left: 24%; width: 2px; border-radius: 2px; background: rgba(16, 35, 59, .35); }
+  .ci-dot {
+    position: absolute; top: 50%; left: 56%; width: 16px; height: 16px;
+    border: 3px solid var(--accent); border-radius: 50%; background: #fff; transform: translate(-50%, -50%);
+  }
+  .ci-scale { display: flex; justify-content: space-between; margin-top: 8px; color: var(--faint); font-size: 9px; }
+  .ci-note { margin-top: 8px; color: var(--accent); font-size: 10px; }
+
+  .main-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; margin-top: 14px; }
+  .main-grid p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.9; }
+  .boundary-list { margin: 0; padding: 0; list-style: none; }
+  .boundary-list li {
+    display: flex; gap: 8px; padding: 7px 0; border-bottom: 1px dashed rgba(148, 163, 184, .28);
+    color: var(--muted); font-size: 10.5px; line-height: 1.7;
+  }
+  .boundary-list li:last-child { border-bottom: none; }
+  .boundary-list li::before { content: "·"; color: var(--accent); font-weight: 700; }
+
+  .next-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
+    margin-top: 14px; padding: 14px 18px;
+    border: 1px solid rgba(255, 255, 255, .85); border-radius: 12px;
+    background: rgba(255, 255, 255, .55); backdrop-filter: blur(14px);
+    color: var(--muted); font-size: 10px;
+  }
+  .next-links { display: flex; gap: 16px; flex-wrap: wrap; }
+  .next-links button { border: 0; background: transparent; padding: 0; color: var(--accent); font-family: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; }
+
+  /* ---------- exploratory ---------- */
+  .warning-strip {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 11px 14px;
+    border: 1px solid rgba(180, 83, 9, .18); border-radius: 10px;
+    background: rgba(253, 243, 227, .75); color: var(--warn); font-size: 10.5px; line-height: 1.7;
+  }
+  .warning-strip::before { content: "!"; flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: rgba(180, 83, 9, .12); font-size: 10px; font-weight: 700; }
+
+  .control-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+  .field-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .field-row label { color: var(--muted); font-size: 10px; }
+  .fake-select {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-width: 150px; padding: 7px 10px; border: 1px solid rgba(148, 163, 184, .38);
+    border-radius: 7px; background: rgba(255, 255, 255, .65); color: var(--ink); font-size: 10px;
+  }
+  .fake-select svg { color: var(--faint); }
+  .control-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .control-caption { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, .28); color: var(--faint); font-size: 9px; }
+
+  .alpha-value { margin-top: 10px; font-size: 30px; line-height: 1; }
+  .alpha-slider { width: 100%; margin: 14px 0 6px; accent-color: var(--accent); }
+  .alpha-scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 9px; }
+  .alpha-summary { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, .28); color: var(--muted); font-size: 10px; line-height: 1.7; }
+  .alpha-summary b { color: var(--accent); }
+
+  .method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .method-card {
+    padding: 16px; border: 1px solid rgba(255, 255, 255, .86); border-radius: 12px;
+    background: rgba(255, 255, 255, .64); backdrop-filter: blur(14px);
+    box-shadow: 0 10px 26px rgba(16, 35, 59, .05);
+    cursor: pointer; user-select: none;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .method-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(15, 118, 110, .22);
+    box-shadow: 0 14px 30px rgba(16, 35, 59, .08);
+  }
+  .method-card.selected {
+    border-color: rgba(15, 118, 110, .55);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, .12), 0 16px 34px rgba(16, 35, 59, .09);
+  }
+  .method-card.selected h3::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: middle;
+  }
+  .method-card.main { border-color: rgba(15, 118, 110, .28); background: rgba(255, 255, 255, .82); }
+  .method-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .method-badge { padding: 3px 7px; border-radius: 999px; font-size: 9px; }
+  .method-badge.main { color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(15, 118, 110, .2); }
+  .method-badge.compare { color: var(--muted); background: rgba(255, 255, 255, .6); border: 1px solid rgba(148, 163, 184, .28); }
+  .method-decision { font-size: 9px; }
+  .method-decision.reject { color: var(--ok); }
+  .method-decision.not { color: var(--warn); }
+  .method-card h3 { margin: 12px 0 8px; font-size: 16px; }
+  .method-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .method-stats span { color: var(--muted); font-size: 9px; }
+  .method-stats b { display: block; margin-top: 3px; color: var(--ink); font-size: 12px; font-weight: 500; }
+  .method-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, .28); color: var(--faint); font-size: 9px; }
+  .method-foot .ok { color: var(--ok); }
+  .method-foot .warn { color: var(--warn); }
+
+  .chart-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 14px; margin-top: 14px; }
+  .chart-card { padding: 18px 20px 14px; }
+  .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .chart-head h3 { margin: 0; font-size: 14px; }
+  .chart-sub { margin: 4px 0 0; color: var(--faint); font-size: 9.5px; }
+  .chart-kind {
+    flex: none; padding: 3px 8px; border: 1px solid rgba(15, 118, 110, .18); border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-size: 9px;
+  }
+  .null-pane { display: none; }
+  .null-pane.active { display: block; animation: panelIn .18s ease both; }
+  .null-large { display: block; width: 100%; height: auto; margin-top: 10px; }
+  .chart-legend-row {
+    display: flex; align-items: center; gap: 16px; margin-top: 10px; padding-top: 8px;
+    border-top: 1px dashed rgba(148, 163, 184, .25); color: var(--faint); font-size: 9px;
+  }
+  .chart-legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-box { width: 8px; height: 8px; border-radius: 2px; background: rgba(29, 91, 138, .35); }
+  .legend-box.red { background: rgba(180, 35, 24, .18); }
+  .legend-line { width: 10px; height: 2px; background: var(--accent); }
+  .chart-foot { margin-top: 8px; color: var(--muted); font-size: 9.5px; line-height: 1.7; }
+  .chart-foot b { color: var(--ink); font-weight: 500; }
+  .flip-card { padding: 18px 20px 14px; }
+
+  .flip-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9.5px; }
+  .flip-table th { padding: 7px 6px; color: var(--faint); font-weight: 500; text-align: center; border-bottom: 1px solid rgba(148, 163, 184, .28); }
+  .flip-table th:first-child { text-align: left; }
+  .flip-table td { padding: 8px 6px; text-align: center; border-bottom: 1px dashed rgba(148, 163, 184, .22); color: var(--muted); }
+  .flip-table td:first-child { text-align: left; color: var(--ink); font-weight: 500; }
+  .cell { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 8.5px; white-space: nowrap; }
+  .cell.reject { color: var(--ok); background: var(--ok-soft); }
+  .cell.not { color: var(--warn); background: var(--warn-soft); }
+  .flip-summary { margin: 10px 0 0; color: var(--muted); font-size: 9.5px; line-height: 1.7; }
+
+  /* ---------- support ---------- */
+  .support-stack { display: flex; flex-direction: column; gap: 14px; }
+  .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+  .section-head h2 { margin: 4px 0 4px; font-size: 19px; letter-spacing: -.02em; }
+  .section-head p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+  .summary-pill { flex: none; padding: 4px 9px; border-radius: 999px; font-size: 9px; }
+  .summary-pill.good { color: var(--ok); background: var(--ok-soft); border: 1px solid rgba(21, 128, 61, .18); }
+  .summary-pill.warn { color: var(--warn); background: var(--warn-soft); border: 1px solid rgba(180, 83, 9, .18); }
+  .summary-pill.info { color: var(--primary-2); background: rgba(223, 238, 250, .8); border: 1px solid rgba(29, 91, 138, .16); }
+
+  .precondition-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .precondition {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+    border: 1px solid rgba(226, 232, 240, .85); border-radius: 10px; background: rgba(255, 255, 255, .5);
+  }
+  .status-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; }
+  .status-dot.pass { background: var(--ok); }
+  .status-dot.warn { background: var(--warn); }
+  .status-dot.info { background: var(--primary-2); }
+  .precondition b { display: block; font-size: 11px; }
+  .precondition small { display: block; margin-top: 3px; color: var(--muted); font-size: 9.5px; line-height: 1.6; }
+  .verdict { margin-left: auto; font-size: 9px; }
+  .verdict.pass { color: var(--ok); }
+  .verdict.warn { color: var(--warn); }
+  .verdict.info { color: var(--primary-2); }
+  .invariants-line { display: flex; align-items: center; gap: 7px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, .28); color: var(--muted); font-size: 9.5px; }
+
+  .flow-strip { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .flow-step { flex: 1; min-width: 92px; padding: 10px 11px; border: 1px solid rgba(226, 232, 240, .85); border-radius: 9px; background: rgba(255, 255, 255, .5); }
+  .flow-step small { display: block; color: var(--faint); font-size: 8.5px; }
+  .flow-step b { display: block; margin-top: 4px; font-size: 14px; font-weight: 500; }
+  .flow-step.final { border-color: rgba(15, 118, 110, .28); background: rgba(231, 244, 241, .7); }
+  .flow-arrow { color: var(--faint); font-size: 11px; }
+
+  .kv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  .kv-grid div { padding: 9px 10px; border: 1px dashed rgba(148, 163, 184, .3); border-radius: 8px; }
+  .kv-grid span { display: block; color: var(--faint); font-size: 8.5px; }
+  .kv-grid b { display: block; margin-top: 4px; color: var(--ink); font-size: 10px; font-weight: 500; }
+
+  .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; }
+  .sub-block { padding-top: 12px; border-top: 1px dashed rgba(148, 163, 184, .28); }
+  .sub-block h3 { margin: 0 0 10px; font-size: 13px; }
+  .method-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .method-line h3 { margin: 0; font-size: 16px; }
+  .method-line .source { margin-left: auto; color: var(--faint); font-size: 9px; }
+  .why { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.8; }
+  .kv-list { margin-top: 8px; }
+  .kv-list div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed rgba(148, 163, 184, .25); font-size: 10px; }
+  .kv-list span { color: var(--muted); }
+  .kv-list b { color: var(--ink); font-weight: 500; }
+  .mono { font-family: Consolas, monospace; font-size: 9px; }
+  .download-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .download-row .btn-primary { background: var(--primary); color: #fff; }
+
+  .page-actions { display: flex; gap: 10px; margin-top: 18px; }
+
+  /* ---------- state preview (sketch only) ---------- */
+  .state-bar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin: 16px 0 0; padding: 8px 12px;
+    border: 1px dashed rgba(148, 163, 184, .45); border-radius: 10px;
+    background: rgba(255, 255, 255, .45); color: var(--faint); font-size: 9px;
+  }
+  .state-bar strong { color: var(--muted); font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+  .state-btn {
+    padding: 4px 9px; border: 1px solid rgba(148, 163, 184, .32); border-radius: 999px;
+    background: rgba(255, 255, 255, .72); color: var(--muted);
+    font-family: inherit; font-size: 9px; cursor: pointer;
+  }
+  .state-btn:hover { border-color: rgba(15, 118, 110, .35); color: var(--accent); }
+  .state-btn.active { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .state-btn[data-state="failed"].active { background: var(--danger); border-color: var(--danger); }
+  .state-btn[data-state="blocked"].active { background: var(--warn); border-color: var(--warn); }
+  .state-note { margin-left: auto; }
+
+  .status-pill.warn { color: var(--warn); background: var(--warn-soft); border-color: rgba(180, 83, 9, .2); }
+  .status-pill.warn::before { background: var(--warn); }
+  .status-pill[hidden] { display: none; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+
+  .state-banner {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-top: 16px; padding: 12px 14px;
+    border-radius: 10px; font-size: 10.5px; line-height: 1.75;
+  }
+  .state-banner[hidden] { display: none; }
+  .state-banner.warn { border: 1px solid rgba(180, 83, 9, .2); background: rgba(253, 243, 227, .82); color: var(--warn); }
+  .state-banner.danger { border: 1px solid rgba(180, 35, 24, .2); background: var(--danger-soft); color: var(--danger); }
+  .state-banner .banner-body { flex: 1; min-width: 0; }
+  .state-banner b { display: block; margin-bottom: 2px; font-size: 11px; }
+  .state-banner .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+  #resultShell.stale .tabs, #resultShell.stale .page-actions { opacity: .45; }
+  #resultShell.stale .tab-panel { opacity: .45; pointer-events: none; filter: grayscale(.35); }
+  #resultShell.stale .result-actions .btn { display: none; }
+
+  .state-view[hidden] { display: none; }
+  .state-card {
+    margin: 18px 0 0; padding: 26px 28px;
+    border: 1px solid rgba(255, 255, 255, .9); border-radius: 16px;
+    background: rgba(255, 255, 255, .8);
+    backdrop-filter: blur(18px) saturate(1.05);
+    box-shadow: 0 22px 56px rgba(16, 35, 59, .08);
+  }
+  .state-card h2 { margin: 10px 0 8px; font-size: 24px; letter-spacing: -.02em; }
+  .state-card > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.85; }
+  .state-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .state-tag { padding: 3px 8px; border-radius: 999px; font-size: 9px; background: rgba(148, 163, 184, .14); color: var(--muted); }
+  .state-tag.failed { color: var(--danger); background: var(--danger-soft); }
+  .state-tag.blocked { color: var(--warn); background: var(--warn-soft); }
+  .state-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .state-foot { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(148, 163, 184, .28); color: var(--faint); font-size: 9.5px; line-height: 1.7; }
+
+  .progress-track { height: 6px; margin-top: 16px; border-radius: 999px; background: rgba(148, 163, 184, .2); overflow: hidden; }
+  .progress-track i { display: block; height: 100%; width: 62%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #3aa99a); }
+  .progress-steps { margin: 14px 0 0; padding: 0; list-style: none; }
+  .progress-steps li { display: flex; align-items: center; gap: 9px; padding: 8px 0; border-bottom: 1px dashed rgba(148, 163, 184, .22); color: var(--muted); font-size: 10.5px; }
+  .progress-steps li:last-child { border-bottom: none; }
+  .progress-steps .mark { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; background: rgba(148, 163, 184, .16); color: var(--faint); }
+  .progress-steps .mark.done { background: var(--ok-soft); color: var(--ok); }
+  .progress-steps .mark.now { background: var(--accent-soft); color: var(--accent); }
+  .progress-steps .meta { margin-left: auto; color: var(--faint); font-size: 9px; }
+
+  .reason-list { margin: 14px 0 0; padding: 0; list-style: none; }
+  .reason-list li { display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; border-bottom: 1px dashed rgba(148, 163, 184, .24); color: var(--muted); font-size: 10.5px; line-height: 1.7; }
+  .reason-list li:last-child { border-bottom: none; }
+  .reason-list .hit { color: var(--danger); font-weight: 600; }
+  .reason-list .miss { color: var(--faint); }
+  .reason-list .why-text { flex: 1; }
+
+  .inline-error { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(180, 35, 24, .22); border-radius: 9px; background: rgba(253, 240, 239, .8); color: var(--danger); font-size: 10px; line-height: 1.75; }
+  .inline-error b { display: block; }
+  .inline-error[hidden] { display: none; }
+
+  @media (max-width: 980px) {
+    .result-head { align-items: flex-start; flex-direction: column; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+    .main-grid, .control-grid, .support-grid, .chart-grid { grid-template-columns: 1fr; }
+    .method-grid { grid-template-columns: 1fr; }
+    .precondition-grid, .kv-grid { grid-template-columns: 1fr 1fr; }
+    .tabs { width: 100%; }
+    .tab { flex: 1; }
+    .data-chip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="left">
+        <a class="back" href="05_var_scheme.html">← 返回变量与方案</a>
+        <span class="divider"></span>
+        <div class="brand-mini">
+          <div class="brand-mark">统</div>
+          <span>统计检验助手</span>
+        </div>
+        <span class="divider"></span>
+        <span class="page-title">检验结果</span>
+      </div>
+      <div class="topbar-right">
+        <a class="data-link" href="04_data.html">数据与口径</a>
+        <span class="data-chip">RiskStatus · Income · n=29,884</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <div class="state-bar">
+      <strong>草图状态预览</strong>
+      <button class="state-btn active" data-state="verified">verified</button>
+      <button class="state-btn" data-state="experimental">experimental</button>
+      <button class="state-btn" data-state="loading">加载中</button>
+      <button class="state-btn" data-state="failed">failed</button>
+      <button class="state-btn" data-state="blocked">blocked</button>
+      <button class="state-btn" data-state="expired">A 失效</button>
+      <button class="state-btn" data-state="evidence">证据写入失败</button>
+      <span class="state-note">仅供评审，正式界面不出现此栏</span>
+    </div>
+
+    <div id="resultShell">
+
+    <div class="state-banner warn" id="bannerExperimental" hidden>
+      <div class="banner-body">
+        <b>experimental · 探索模式结果</b>
+        本次运行未经过严格模式校验，结果只用于观察，不进入正式证据包，也不能下载 evidence.json。
+        <div class="banner-actions">
+          <a class="btn btn-secondary btn-sm" href="05_var_scheme.html">回到严格模式</a>
+          <button class="btn btn-secondary btn-sm" data-dismiss="bannerExperimental">知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="state-banner warn" id="bannerExpired" hidden>
+      <div class="banner-body">
+        <b>结果已失效 · A_i 已更新</b>
+        本页结果基于 A_i a1b2c3d4；你在数据页应用了新的 A（7f3e9c21）。变量、方案与本页结果一起失效，旧证据仍保留。
+        <div class="banner-actions">
+          <a class="btn btn-primary btn-sm" href="05_var_scheme.html">基于新 A 重新分析 →</a>
+          <a class="btn btn-secondary btn-sm" href="04_data.html">查看数据与口径</a>
+          <button class="btn btn-secondary btn-sm">打开旧证据</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="state-banner danger" id="bannerEvidence" hidden>
+      <div class="banner-body">
+        <b>证据包写入失败</b>
+        output/evidence/ 不可写（PermissionError）。计算结果仍在内存里，但没有生成半成品文件；结果状态仍是 verified。
+        <div class="banner-actions">
+          <button class="btn btn-primary btn-sm">重新生成证据包</button>
+          <button class="btn btn-secondary btn-sm">换个目录</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="result-head">
+      <div>
+        <div class="kicker">Result · Two-group mean difference</div>
+        <h1>两组均值差异</h1>
+        <div class="result-meta">RiskStatus 分组 · 被检验变量 Income · α=0.05 · B=1000</div>
+      </div>
+      <div class="result-actions">
+        <span class="status-pill" id="statusPill">verified</span>
+        <span class="status-pill warn" id="staleChip" hidden>结果已失效 · A 已更新</span>
+        <button class="btn btn-secondary">下载报告</button>
+        <button class="btn btn-primary" id="evidenceBtn">证据包</button>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="main" role="tab">主结论</button>
+      <button class="tab" data-tab="explore" role="tab">探索性检验</button>
+      <button class="tab" data-tab="support" role="tab">可信支撑</button>
+    </nav>
+
+    <!-- ================= main ================= -->
+    <section class="tab-panel active" id="panel-main">
+
+      <div class="conclusion-card">
+        <div class="conclusion-top">
+          <div>
+            <div class="kicker">主结论</div>
+            <h2>违约组与非违约组的收入均值存在差异</h2>
+            <p class="direction">违约组 8,420.5 vs 非违约组 7,135.9 · 违约组高于非违约组</p>
+          </div>
+          <span class="decision-badge">拒绝 H0</span>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat">
+            <span>均值差</span>
+            <b class="num">1,284.6</b>
+            <small>95% CI [214.3, 2354.9]</small>
+          </div>
+          <div class="stat">
+            <span>p 值</span>
+            <b class="num">0.012</b>
+            <small>α = 0.05 · 双侧</small>
+          </div>
+          <div class="stat">
+            <span>Hedges' g</span>
+            <b class="num">0.18</b>
+            <small>小效应</small>
+          </div>
+          <div class="stat">
+            <span>AUC</span>
+            <b class="num">0.56</b>
+            <small>两组分离度</small>
+          </div>
+        </div>
+
+        <div class="ci-block">
+          <div class="ci-head">
+            <span>95% 置信区间</span>
+            <span class="num">[214.3, 2354.9]</span>
+          </div>
+          <div class="ci-track">
+            <div class="ci-band"></div>
+            <div class="ci-zero"></div>
+            <div class="ci-dot"></div>
+          </div>
+          <div class="ci-scale">
+            <span>-1000</span><span>0</span><span>1000</span><span>2000</span><span>3000</span>
+          </div>
+          <div class="ci-note">区间不跨 0，方向与结论一致。</div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="glass-card">
+          <h3>结论说明</h3>
+          <p>
+            本次检验比较了违约组与非违约组的收入均值。使用 Welch t，均值差为 1,284.6
+            （95% CI [214.3, 2354.9]），p=0.012。在 α=0.05 下拒绝 H0（两组均值相等）。
+          </p>
+          <div class="card-note" style="margin-top:10px;">解释来源：模板 / agent4 · 仅解释，不产出数字</div>
+        </div>
+
+        <div class="glass-card">
+          <h3>结论边界</h3>
+          <ul class="boundary-list">
+            <li>说明统计显著差异，不说明因果。</li>
+            <li>均值差与中位数差不是同一个概念。</li>
+            <li>p 值受样本量影响；显著不代表效应大。</li>
+            <li>Welch t 不要求方差相等，但解释组内变异需注意。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="next-strip">
+        <span>下一步</span>
+        <div class="next-links">
+          <button data-tab="explore">看结论是否稳健 →</button>
+          <button data-tab="support">查看前提与证据 →</button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ================= explore ================= -->
+    <section class="tab-panel" id="panel-explore">
+
+      <div class="warning-strip">探索性分析：仅用于观察结论脆弱性，不进入正式证据包。</div>
+
+      <div class="control-grid">
+        <div class="glass-card">
+          <h3>数据口径</h3>
+          <div class="field-row">
+            <label>缺失值</label>
+            <span class="fake-select">移除缺失
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </span>
+          </div>
+          <div class="field-row">
+            <label>离群值</label>
+            <span class="fake-select">保留离群
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </span>
+          </div>
+          <div class="control-actions">
+            <button class="btn btn-primary btn-sm">应用口径</button>
+            <button class="btn btn-secondary btn-sm">恢复主结论口径</button>
+          </div>
+          <div class="control-caption">当前采用主结论口径 · n=29,884</div>
+        </div>
+
+        <div class="glass-card">
+          <h3>显著性水平 α</h3>
+          <div class="alpha-value num">0.05</div>
+          <input class="alpha-slider" type="range" min="0.01" max="0.20" step="0.01" value="0.05">
+          <div class="alpha-scale"><span>0.01</span><span>0.05</span><span>0.10</span><span>0.15</span><span>0.20</span></div>
+          <p class="alpha-summary">当前 α=0.05：<b>3/3 方法拒绝 H0</b>。p 值固定，α 只改变拒绝域与结论。</p>
+        </div>
+      </div>
+
+      <div class="method-grid">
+        <article class="method-card main" data-method="welch" role="button" tabindex="0" aria-pressed="false">
+          <div class="method-head">
+            <span class="method-badge main">主方法</span>
+            <span class="method-decision reject">拒绝 H0</span>
+          </div>
+          <h3>Welch t</h3>
+          <div class="method-stats">
+            <span>p 值<b class="num">0.012</b></span>
+            <span>95% CI<b class="num">[214, 2355]</b></span>
+          </div>
+          <div class="method-foot"><span class="ok">前提 4/4 通过</span><span>规则匹配</span></div>
+        </article>
+
+        <article class="method-card" data-method="student" role="button" tabindex="0" aria-pressed="false">
+          <div class="method-head">
+            <span class="method-badge compare">对照</span>
+            <span class="method-decision reject">拒绝 H0</span>
+          </div>
+          <h3>Student t</h3>
+          <div class="method-stats">
+            <span>p 值<b class="num">0.018</b></span>
+            <span>95% CI<b class="num">[196, 2372]</b></span>
+          </div>
+          <div class="method-foot"><span class="warn">前提 3/4 · 方差比</span><span>仅作对照</span></div>
+        </article>
+
+        <article class="method-card" data-method="permutation" role="button" tabindex="0" aria-pressed="false">
+          <div class="method-head">
+            <span class="method-badge compare">对照</span>
+            <span class="method-decision reject">拒绝 H0</span>
+          </div>
+          <h3>置换检验</h3>
+          <div class="method-stats">
+            <span>p 值<b class="num">0.014</b></span>
+            <span>B 值<b class="num">1000</b></span>
+          </div>
+          <div class="method-foot"><span class="ok">零分布可用</span><span>seed=42</span></div>
+        </article>
+      </div>
+
+      <div class="chart-grid">
+        <div class="glass-card chart-card">
+          <div class="chart-head">
+            <h3 id="chart-title">零分布（置换检验）</h3>
+          </div>
+
+          <div class="null-pane" data-pane="welch">
+          <svg class="null-large" viewBox="0 0 900 300" role="img" aria-label="Welch t 的 H0 理论零分布">
+            <rect x="50" y="20" width="120" height="200" fill="rgba(180,35,24,.07)"></rect>
+            <rect x="730" y="20" width="120" height="200" fill="rgba(180,35,24,.07)"></rect>
+            <path d="M50 220 C150 220 190 30 450 30 C710 30 750 220 850 220" fill="rgba(29,91,138,.10)" stroke="#1d5b8a" stroke-width="1.6"></path>
+            <line x1="50" y1="220" x2="850" y2="220" stroke="rgba(148,163,184,.55)" stroke-width="1"></line>
+            <line x1="170" y1="20" x2="170" y2="220" stroke="#b42318" stroke-dasharray="4 4" opacity=".55"></line>
+            <line x1="730" y1="20" x2="730" y2="220" stroke="#b42318" stroke-dasharray="4 4" opacity=".55"></line>
+            <line x1="790" y1="14" x2="790" y2="232" stroke="#0f766e" stroke-width="2.5"></line>
+            <text x="60" y="42" fill="#b42318" font-size="14" opacity=".72">拒绝域</text>
+            <text x="740" y="42" fill="#b42318" font-size="14" opacity=".72">拒绝域</text>
+            <text x="782" y="18" text-anchor="end" fill="#0f766e" font-size="16">观测值 1,284.6</text>
+            <text x="50" y="248" fill="#8a99ab" font-size="14">-3,000</text>
+            <text x="450" y="248" text-anchor="middle" fill="#8a99ab" font-size="14">0</text>
+            <text x="850" y="248" text-anchor="end" fill="#8a99ab" font-size="14">+3,000</text>
+          </svg>
+        </div>
+
+        <div class="null-pane" data-pane="student">
+          <svg class="null-large" viewBox="0 0 900 300" role="img" aria-label="Student t 的 H0 理论零分布">
+            <rect x="50" y="20" width="110" height="200" fill="rgba(180,35,24,.07)"></rect>
+            <rect x="740" y="20" width="110" height="200" fill="rgba(180,35,24,.07)"></rect>
+            <path d="M50 220 C160 220 200 26 450 26 C700 26 740 220 850 220" fill="rgba(29,91,138,.10)" stroke="#1d5b8a" stroke-width="1.6"></path>
+            <line x1="50" y1="220" x2="850" y2="220" stroke="rgba(148,163,184,.55)" stroke-width="1"></line>
+            <line x1="160" y1="20" x2="160" y2="220" stroke="#b42318" stroke-dasharray="4 4" opacity=".55"></line>
+            <line x1="740" y1="20" x2="740" y2="220" stroke="#b42318" stroke-dasharray="4 4" opacity=".55"></line>
+            <line x1="780" y1="14" x2="780" y2="232" stroke="#0f766e" stroke-width="2.5"></line>
+            <text x="60" y="42" fill="#b42318" font-size="14" opacity=".72">拒绝域</text>
+            <text x="748" y="42" fill="#b42318" font-size="14" opacity=".72">拒绝域</text>
+            <text x="772" y="18" text-anchor="end" fill="#0f766e" font-size="16">观测值 1,284.6</text>
+            <text x="50" y="248" fill="#8a99ab" font-size="14">-3,000</text>
+            <text x="450" y="248" text-anchor="middle" fill="#8a99ab" font-size="14">0</text>
+            <text x="850" y="248" text-anchor="end" fill="#8a99ab" font-size="14">+3,000</text>
+          </svg>
+        </div>
+
+        <div class="null-pane active" data-pane="permutation">
+          <svg class="null-large" viewBox="0 0 900 300" role="img" aria-label="置换检验的 H0 模拟零分布">
+            <rect x="50" y="20" width="120" height="200" fill="rgba(180,35,24,.07)"></rect>
+            <rect x="730" y="20" width="120" height="200" fill="rgba(180,35,24,.07)"></rect>
+            <g fill="#8FB3D9" opacity=".78">
+              <rect x="50" y="212" width="26" height="8"></rect>
+              <rect x="83.3" y="208" width="26" height="12"></rect>
+              <rect x="116.6" y="202" width="26" height="18"></rect>
+              <rect x="150" y="194" width="26" height="26"></rect>
+              <rect x="183.3" y="184" width="26" height="36"></rect>
+              <rect x="216.6" y="170" width="26" height="50"></rect>
+              <rect x="250" y="154" width="26" height="66"></rect>
+              <rect x="283.3" y="136" width="26" height="84"></rect>
+              <rect x="316.6" y="116" width="26" height="104"></rect>
+              <rect x="350" y="94" width="26" height="126"></rect>
+              <rect x="383.3" y="74" width="26" height="146"></rect>
+              <rect x="416.6" y="58" width="26" height="162"></rect>
+              <rect x="450" y="50" width="26" height="170"></rect>
+              <rect x="483.3" y="56" width="26" height="164"></rect>
+              <rect x="516.6" y="70" width="26" height="150"></rect>
+              <rect x="550" y="88" width="26" height="132"></rect>
+              <rect x="583.3" y="108" width="26" height="112"></rect>
+              <rect x="616.6" y="128" width="26" height="92"></rect>
+              <rect x="650" y="148" width="26" height="72"></rect>
+              <rect x="683.3" y="166" width="26" height="54"></rect>
+              <rect x="716.6" y="182" width="26" height="38"></rect>
+            </g>
+            <g fill="#B5473C" opacity=".62">
+              <rect x="750" y="194" width="26" height="26"></rect>
+              <rect x="783.3" y="202" width="26" height="18"></rect>
+              <rect x="816.6" y="208" width="26" height="12"></rect>
+            </g>
+            <line x1="50" y1="220" x2="850" y2="220" stroke="rgba(148,163,184,.55)" stroke-width="1"></line>
+            <line x1="170" y1="20" x2="170" y2="220" stroke="#b42318" stroke-dasharray="4 4" opacity=".55"></line>
+            <line x1="730" y1="20" x2="730" y2="220" stroke="#b42318" stroke-dasharray="4 4" opacity=".55"></line>
+            <line x1="790" y1="14" x2="790" y2="232" stroke="#0f766e" stroke-width="2.5"></line>
+            <text x="60" y="42" fill="#b42318" font-size="14" opacity=".72">拒绝域</text>
+            <text x="740" y="42" fill="#b42318" font-size="14" opacity=".72">拒绝域</text>
+            <text x="782" y="18" text-anchor="end" fill="#0f766e" font-size="16">观测值 1,284.6</text>
+            <text x="50" y="248" fill="#8a99ab" font-size="14">-3,000</text>
+            <text x="450" y="248" text-anchor="middle" fill="#8a99ab" font-size="14">0</text>
+            <text x="850" y="248" text-anchor="end" fill="#8a99ab" font-size="14">+3,000</text>
+          </svg>
+        </div>
+
+        <div class="chart-legend-row">
+          <span><i class="legend-box"></i>零分布</span>
+          <span><i class="legend-box red"></i>拒绝域</span>
+          <span>红色区域为 α=0.05 双侧拒绝域</span>
+        </div>
+      </div>
+
+      <div class="glass-card flip-card">
+        <h3>翻转矩阵</h3>
+        <table class="flip-table">
+          <thead>
+            <tr><th>方法</th><th>翻转点</th><th>1%</th><th>5%</th><th>10%</th><th>15%</th><th>20%</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Welch t</td><td class="num">0.012</td><td><span class="cell not">未拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td></tr>
+            <tr><td>Student t</td><td class="num">0.018</td><td><span class="cell not">未拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td></tr>
+            <tr><td>置换检验</td><td class="num">0.014</td><td><span class="cell not">未拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td><td><span class="cell reject">拒绝</span></td></tr>
+          </tbody>
+        </table>
+        <p class="flip-summary">α=0.01 时三种方法都不拒绝；α≥0.05 时都拒绝。结论在 0.01–0.05 之间存在翻转点。</p>
+      </div>
+      </div>
+
+    </section>
+
+    <!-- ================= support ================= -->
+    <section class="tab-panel" id="panel-support">
+      <div class="support-stack">
+
+        <div class="glass-card">
+          <div class="section-head">
+            <div>
+              <div class="kicker">可信支撑 · 01</div>
+              <h2>前提检查</h2>
+              <p>方法能不能用，先看前提；不满足的前提不会被隐藏。</p>
+            </div>
+            <span class="summary-pill warn">无阻断 · 1 警示</span>
+          </div>
+
+          <div class="precondition-grid">
+            <div class="precondition">
+              <span class="status-dot pass"></span>
+              <div><b>样本量</b><small>两组均 ≥ 30；2,996 / 26,888</small></div>
+              <span class="verdict pass">通过</span>
+            </div>
+            <div class="precondition">
+              <span class="status-dot warn"></span>
+              <div><b>正态性</b><small>偏度 1.12，均值可能不是最佳概括</small></div>
+              <span class="verdict warn">警示</span>
+            </div>
+            <div class="precondition">
+              <span class="status-dot pass"></span>
+              <div><b>方差比</b><small>1.08；Welch t 不要求方差相等</small></div>
+              <span class="verdict pass">通过</span>
+            </div>
+            <div class="precondition">
+              <span class="status-dot info"></span>
+              <div><b>独立性</b><small>默认假设独立，已在结果中披露</small></div>
+              <span class="verdict info">假设</span>
+            </div>
+          </div>
+
+          <div class="invariants-line"><span class="status-dot pass"></span>不变量自检 3/3 通过 · 结果可进入证据包</div>
+        </div>
+
+        <div class="glass-card">
+          <div class="section-head">
+            <div>
+              <div class="kicker">可信支撑 · 02</div>
+              <h2>样本口径</h2>
+              <p>从原始表到分析样本，每一步排除都可追溯。</p>
+            </div>
+            <span class="summary-pill info">n=29,884</span>
+          </div>
+
+          <div class="flow-strip">
+            <div class="flow-step"><small>原始行数</small><b>30,120</b></div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><small>去重排除</small><b>0</b></div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step"><small>目标 / 分组缺失</small><b>-236</b></div>
+            <span class="flow-arrow">→</span>
+            <div class="flow-step final"><small>分析样本</small><b>29,884</b></div>
+          </div>
+
+          <div class="kv-grid">
+            <div><span>分组 n</span><b>违约 2,996 / 非违约 26,888</b></div>
+            <div><span>变量缺失</span><b>0.0%</b></div>
+            <div><span>哨兵码</span><b>未启用</b></div>
+            <div><span>独立性信号</span><b>默认假设独立</b></div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="section-head">
+            <div>
+              <div class="kicker">可信支撑 · 03</div>
+              <h2>方法与证据</h2>
+              <p>方法、参数与可复现证据放在一起。</p>
+            </div>
+            <span class="summary-pill info" id="evidenceSummary">verified</span>
+          </div>
+
+          <div class="support-grid">
+            <div class="sub-block">
+              <h3>方法与参数</h3>
+              <div class="method-line">
+                <span class="method-badge main">主方法</span>
+                <h3>Welch t</h3>
+                <span class="source">规则匹配</span>
+              </div>
+              <div class="kv-list">
+                <div><span>参数</span><b>α=0.05 · 双侧 · B=1000</b></div>
+                <div><span>执行来源</span><b>adapter · seed=42</b></div>
+                <div><span>偏差说明</span><b>无</b></div>
+              </div>
+              <p class="why">理由：两组样本量充足，方差不齐时 Welch t 仍稳健。</p>
+            </div>
+
+            <div class="sub-block">
+              <h3>证据包</h3>
+              <div class="kv-list">
+                <div><span>状态</span><b id="evidenceStatus">verified</b></div>
+                <div><span>卡片版本</span><b>mean_diff_2group · v0.2</b></div>
+                <div><span>数据指纹</span><b class="mono">a1b2c3…9f0e</b></div>
+              </div>
+              <div class="download-row">
+                <button class="btn btn-secondary btn-sm">下载报告 .md</button>
+                <button class="btn btn-primary btn-sm" id="evidenceDownloadBtn">下载 evidence.json</button>
+              </div>
+              <div class="inline-error" id="evidenceError" hidden>
+                <b>证据包未写入</b>
+                PermissionError: output/evidence/run_20261130_1742 · 请检查目录权限后重试。
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <div class="page-actions">
+      <button class="btn btn-primary">再做一个检验</button>
+      <button class="btn btn-secondary">换一份数据</button>
+    </div>
+
+    </div><!-- /resultShell -->
+
+    <section class="state-view" id="viewLoading" hidden>
+      <div class="state-card">
+        <div class="kicker">Running · mean_diff_2group</div>
+        <h2>正在计算，请稍候</h2>
+        <p>计算期间不展示任何中间数字，避免把过程量当成结论。</p>
+        <div class="state-tags">
+          <span class="state-tag">A_i a1b2c3d4</span>
+          <span class="state-tag">Welch t · 双侧</span>
+          <span class="state-tag">置换 B=1000 · seed=42</span>
+        </div>
+        <div class="progress-track"><i></i></div>
+        <ul class="progress-steps">
+          <li><span class="mark done">✓</span>准备分析样本 · n=29,884<span class="meta">完成</span></li>
+          <li><span class="mark done">✓</span>Welch t 主检验<span class="meta">完成</span></li>
+          <li><span class="mark now">3</span>置换检验 B=1000<span class="meta">62%</span></li>
+          <li><span class="mark">4</span>生成证据包<span class="meta">等待</span></li>
+        </ul>
+        <div class="state-foot">样本口径与参数来自已确认的 A 和方案；取消只会丢弃本次运行，不影响 A。</div>
+      </div>
+    </section>
+
+    <section class="state-view" id="viewFailed" hidden>
+      <div class="state-card">
+        <div class="kicker">Result status · failed</div>
+        <h2>计算失败，本次没有结论</h2>
+        <p>置换检验 adapter 返回空零分布（组内方差为 0）。本次运行没有产生 p 值，也没有生成证据包。</p>
+        <div class="state-tags">
+          <span class="state-tag failed">failed</span>
+          <span class="state-tag">错误码 PERM_EMPTY</span>
+          <span class="state-tag">A_i a1b2c3d4</span>
+          <span class="state-tag">permutation_mean</span>
+        </div>
+        <div class="state-actions">
+          <button class="btn btn-primary">重试</button>
+          <a class="btn btn-secondary" href="05_var_scheme.html">回到变量与方案</a>
+          <button class="btn btn-secondary">复制错误信息</button>
+        </div>
+        <div class="state-foot">failed 是结果状态：失败不写正式证据，也不会降级成 experimental。日志 run_20261130_1742.log 保留原始错误。</div>
+      </div>
+    </section>
+
+    <section class="state-view" id="viewBlocked" hidden>
+      <div class="state-card">
+        <div class="kicker">Run status · blocked</div>
+        <h2>分析被阻断，未执行检验</h2>
+        <p>触发硬阻断时不会计算任何统计量，也不会生成正式证据；blocked 只写在 run_status，不是结果状态。</p>
+        <div class="state-tags">
+          <span class="state-tag blocked">run_status = blocked</span>
+          <span class="state-tag">A_i a1b2c3d4</span>
+          <span class="state-tag">未生成证据包</span>
+        </div>
+        <ul class="reason-list">
+          <li><span class="hit">命中</span><span class="why-text">目标列缺失 41.2%，超过 40% 阈值 —— 硬阻断</span></li>
+          <li><span class="hit">命中</span><span class="why-text">最小分组 18 &lt; 30 —— 硬阻断</span></li>
+          <li><span class="miss">未命中</span><span class="why-text">用户声明数据不独立 —— 当前为默认独立假设</span></li>
+        </ul>
+        <div class="state-actions">
+          <a class="btn btn-primary" href="04_data.html">回到数据与口径</a>
+          <a class="btn btn-secondary" href="05_var_scheme.html">改选变量</a>
+        </div>
+        <div class="state-foot">解除阻断后需要重新生成方案；旧结果与旧证据保留，不会被覆盖。</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const tabButtons = document.querySelectorAll("[data-tab]");
+    const panels = document.querySelectorAll(".tab-panel");
+
+    function activateTab(name, push = true) {
+      document.querySelectorAll(".tabs .tab").forEach((button) => {
+        button.classList.toggle("active", button.dataset.tab === name);
+      });
+      panels.forEach((panel) => {
+        panel.classList.toggle("active", panel.id === "panel-" + name);
+      });
+      if (push) {
+        try {
+          history.replaceState(null, "", "#tab-" + name);
+        } catch (error) {
+          /* file:// 预览下忽略 hash 写入失败 */
+        }
+      }
+    }
+
+    tabButtons.forEach((button) => {
+      button.addEventListener("click", () => activateTab(button.dataset.tab));
+    });
+
+    const initialHash = location.hash;
+    const initialTab = initialHash.startsWith("#tab-") ? initialHash.slice(5) : "main";
+    activateTab(initialTab, false);
+
+    const methodCards = document.querySelectorAll(".method-card[data-method]");
+    const methodPanes = document.querySelectorAll(".null-pane");
+    const chartTitle = document.getElementById("chart-title");
+    const methodMeta = {
+      welch: "零分布（Welch t）",
+      student: "零分布（Student t）",
+      permutation: "零分布（置换检验）"
+    };
+
+    function selectMethod(name) {
+      methodCards.forEach((card) => {
+        const active = card.dataset.method === name;
+        card.classList.toggle("selected", active);
+        card.setAttribute("aria-pressed", String(active));
+      });
+      methodPanes.forEach((pane) => {
+        pane.classList.toggle("active", pane.dataset.pane === name);
+      });
+      if (methodMeta[name]) {
+        chartTitle.textContent = methodMeta[name];
+      }
+    }
+
+    methodCards.forEach((card) => {
+      card.addEventListener("click", () => selectMethod(card.dataset.method));
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectMethod(card.dataset.method);
+        }
+      });
+    });
+
+    // ---------- 结果页状态预览（仅草图） ----------
+    const stateButtons = document.querySelectorAll(".state-btn[data-state]");
+    const resultShell = document.getElementById("resultShell");
+    const statusPill = document.getElementById("statusPill");
+    const staleChip = document.getElementById("staleChip");
+    const evidenceBtn = document.getElementById("evidenceBtn");
+    const evidenceError = document.getElementById("evidenceError");
+    const evidenceSummary = document.getElementById("evidenceSummary");
+    const evidenceStatus = document.getElementById("evidenceStatus");
+    const evidenceDownloadBtn = document.getElementById("evidenceDownloadBtn");
+    const stateViews = {
+      loading: document.getElementById("viewLoading"),
+      failed: document.getElementById("viewFailed"),
+      blocked: document.getElementById("viewBlocked")
+    };
+    const stateBanners = {
+      experimental: document.getElementById("bannerExperimental"),
+      expired: document.getElementById("bannerExpired"),
+      evidence: document.getElementById("bannerEvidence")
+    };
+    const replacedStates = ["loading", "failed", "blocked"];
+
+    function setState(name, push = true) {
+      resultShell.hidden = replacedStates.includes(name);
+      Object.entries(stateViews).forEach(([key, node]) => {
+        node.hidden = key !== name;
+      });
+      Object.entries(stateBanners).forEach(([key, node]) => {
+        node.hidden = key !== name;
+      });
+
+      resultShell.classList.toggle("stale", name === "expired");
+      statusPill.hidden = name === "expired";
+      staleChip.hidden = name !== "expired";
+      statusPill.textContent = name === "experimental" ? "experimental" : "verified";
+      statusPill.classList.toggle("warn", name === "experimental");
+      evidenceBtn.disabled = name === "experimental";
+      evidenceBtn.title = name === "experimental" ? "实验性结果不生成正式证据包" : "";
+      evidenceDownloadBtn.disabled = name === "experimental";
+      evidenceSummary.textContent = name === "experimental" ? "experimental" : "verified";
+      evidenceStatus.textContent = name === "experimental" ? "不写入正式证据包" : "verified";
+      evidenceError.hidden = name !== "evidence";
+      if (name === "evidence") activateTab("support", false);
+
+      stateButtons.forEach((button) => {
+        button.classList.toggle("active", button.dataset.state === name);
+      });
+
+      if (push) {
+        try {
+          history.replaceState(null, "", "#state-" + name);
+        } catch (error) {
+          /* file:// 预览下忽略 hash 写入失败 */
+        }
+      }
+    }
+
+    stateButtons.forEach((button) => {
+      button.addEventListener("click", () => setState(button.dataset.state));
+    });
+    document.querySelectorAll("[data-dismiss]").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.getElementById(button.dataset.dismiss).hidden = true;
+      });
+    });
+
+    const initialState = initialHash.startsWith("#state-") ? initialHash.slice(7) : "verified";
+    setState(initialState, false);
+  </script>
+</body>
+</html>
