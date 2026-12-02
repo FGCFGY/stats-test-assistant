@@ -11,7 +11,7 @@ from typing import Any
 from . import llm_client
 from .models import MethodSelection, Precondition, TestResult
 
-ALLOWED_METHODS = ("welch_t", "permutation_mean")
+ALLOWED_METHODS = ("welch_t", "student_t", "permutation_mean")
 ALLOWED_COLUMN_TYPES = (
     "continuous", "count", "binary", "categorical",
     "ordinal", "id", "constant", "text", "datetime",

@@ -9,4 +9,6 @@ output/
 旧项目_归档_*/
 .edge-profile/
 design/
+node_modules/
+.screenshots/
 

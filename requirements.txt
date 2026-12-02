@@ -1,5 +1,6 @@
+# 统计检验助手 · 运行时依赖（新版 FastAPI + React 也使用本文件）
+# Streamlit / Altair 属于已下线的旧版，见 v0.2已下线旧版/requirements-legacy.txt
+
 pandas>=2.0
 numpy>=1.24
 scipy>=1.10
-streamlit>=1.30
-altair>=5.0

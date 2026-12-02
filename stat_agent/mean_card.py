@@ -37,8 +37,11 @@ from .models import (
     dataclass_to_dict,
 )
 
-CARD_ID = "mean_diff_2group"
-CARD_VERSION = "v0.2"
+from .cards import MEAN_DIFF_SPEC
+
+# 卡片标识只在这里定义一次，元数据在 stat_agent/cards/mean_diff/spec.py
+CARD_ID = MEAN_DIFF_SPEC.card_id
+CARD_VERSION = MEAN_DIFF_SPEC.version
 ALPHA = 0.05
 
 
@@ -501,6 +504,7 @@ def _method_run(
     ci_low: float | None = None,
     ci_high: float | None = None,
     null_values: list[float] | None = None,
+    null_curve: dict | None = None,
 ) -> MethodRun:
     return MethodRun(
         method_id=method_id,
@@ -516,6 +520,7 @@ def _method_run(
         ci_high=ci_high if ci_high is not None else _as_float(raw.get("ci_high")),
         null_kind=null_kind,
         null_values=null_values,
+        null_curve=null_curve,
         preconditions=preconditions,
         warnings=list(raw.get("warnings") or []),
         status="ok" if raw.get("p_value") is not None and raw.get("estimate") is not None else "failed",
@@ -552,6 +557,12 @@ def build_method_runs(prepared: PreparedMean) -> FragilityReport:
 
     welch_raw = stats.welch_t(a, b, alpha=alpha)
     student_raw = stats.student_t(a, b, alpha=alpha)
+    welch_curve = stats.t_null_curve(
+        welch_raw.get("df"), welch_raw.get("standard_error"), welch_raw.get("estimate")
+    )
+    student_curve = stats.t_null_curve(
+        student_raw.get("df"), student_raw.get("standard_error"), student_raw.get("estimate")
+    )
     permutation_raw = stats.permutation_mean_test(
         a, b, B=bootstrap_b, seed=options.seed, return_null=True,
     )
@@ -567,13 +578,13 @@ def build_method_runs(prepared: PreparedMean) -> FragilityReport:
             "welch_t", METHOD_LABELS["welch_t"], welch_raw,
             main_id == "welch_t", n1, n2,
             [independence, normality, welch_variance, welch_n],
-            "t",
+            "t", null_curve=welch_curve,
         ),
         _method_run(
             "student_t", METHOD_LABELS["student_t"], student_raw,
             main_id == "student_t", n1, n2,
             [independence, normality, student_variance, student_n],
-            "t",
+            "t", null_curve=student_curve,
         ),
         _method_run(
             "permutation_mean", METHOD_LABELS["permutation_mean"], permutation_raw,

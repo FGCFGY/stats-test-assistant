@@ -1,0 +1,24 @@
+/* 视觉 token：与 ui/theme.py 的 TOKENS 保持同源，组件不写死颜色 */
+:root {
+  --ink: #10233B;
+  --muted: #5F7085;
+  --faint: #8A99AB;
+  --line: #E2E8F0;
+  --line-strong: #CBD5E1;
+  --primary: #123A5C;
+  --primary-2: #1D5B8A;
+  --accent: #0F766E;
+  --accent-soft: #E7F4F1;
+  --ok: #15803D;
+  --ok-soft: #E9F6EE;
+  --warn: #B45309;
+  --warn-soft: #FDF3E3;
+  --danger: #B42318;
+  --danger-soft: #FDF0EF;
+  --radius-card: 14px;
+  --space-unit: 8px;
+  --font-ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-num: "Cambria", "Times New Roman", Georgia, serif;
+  --shadow-card: 0 24px 60px rgba(16, 35, 59, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-soft: 0 12px 32px rgba(16, 35, 59, 0.06);
+}

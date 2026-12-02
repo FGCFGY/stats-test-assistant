@@ -266,6 +266,7 @@ class MethodRun:
     ci_high: float | None
     null_kind: str  # t / permutation / none
     null_values: list[float] | None = None
+    null_curve: dict | None = None  # t 方法的理论零分布 {"x": [...], "y": [...]}
     preconditions: list[PreconditionStatus] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     status: str = "ok"  # ok / failed / blocked

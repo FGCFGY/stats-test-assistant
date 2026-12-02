@@ -138,6 +138,33 @@ def percentile_interval(
     return float(low), float(high)
 
 
+def t_null_curve(
+    df: float | None,
+    standard_error: float | None,
+    estimate: float | None = None,
+    points: int = 161,
+    span: float = 4.0,
+) -> dict | None:
+    """H0 下 t 分布在均值差尺度上的理论曲线；只供展示，不参与判定。
+
+    曲线范围默认覆盖 ±4 个标准误；如果观测估计在范围外，扩展到包含它，
+    避免图上的观测线落在画布之外。
+    """
+    if df is None or standard_error is None or df <= 0 or standard_error <= 0:
+        return None
+    low = -span * standard_error
+    high = span * standard_error
+    if estimate is not None and math.isfinite(float(estimate)):
+        low = min(low, float(estimate))
+        high = max(high, float(estimate))
+    padding = (high - low) * 0.05
+    low -= padding
+    high += padding
+    xs = np.linspace(low, high, int(points))
+    ys = sps.t.pdf(xs / standard_error, df) / standard_error
+    return {"x": xs.tolist(), "y": ys.tolist()}
+
+
 def bootstrap_mean_diff_ci(
     a: np.ndarray, b: np.ndarray, B: int = 2000, seed: int = 42, alpha: float = 0.05
 ) -> tuple[float | None, float | None]:
@@ -363,8 +390,131 @@ def normality_p(values: Iterable[float]) -> tuple[float | None, str]:
     if len(arr) < 3:
         return None, "样本不足"
     try:
-        if len(arr) <= 5000:
+        if len(arr) < 5000:
             return float(sps.shapiro(arr).pvalue), "Shapiro-Wilk"
         return float(sps.normaltest(arr).pvalue), "D'Agostino"
     except Exception:  # noqa: BLE001
         return None, "检验失败"
+
+
+# ---------------------------------------------------------------- 相关卡方法
+# 两张卡的样本筛选口径不同：均值卡按变量剔除，相关卡必须成对完整。
+
+
+def pair_arrays(x: Iterable[float], y: Iterable[float]) -> tuple[np.ndarray, np.ndarray]:
+    """成对完整：任一列缺失就整对剔除；长度不一致直接报错。"""
+    left = np.asarray(list(x), dtype=float)
+    right = np.asarray(list(y), dtype=float)
+    if len(left) != len(right):
+        raise ValueError("两列长度不一致，无法成对")
+    mask = np.isfinite(left) & np.isfinite(right)
+    return left[mask], right[mask]
+
+
+def fisher_ci(r: float, n: int, alpha: float = 0.05) -> tuple[float | None, float | None, list[str]]:
+    """Fisher z 变换的相关系数置信区间；n<4 或 |r|=1 时退化并给出说明。"""
+    if n < 4:
+        return None, None, ["样本少于 4 对，无法给出置信区间"]
+    if abs(r) >= 1:
+        return float(r), float(r), ["相关系数为 ±1，置信区间退化"]
+    z_value = math.atanh(r)
+    se = 1 / math.sqrt(n - 3)
+    z_crit = float(sps.norm.ppf(1 - alpha / 2))
+    low = math.tanh(z_value - z_crit * se)
+    high = math.tanh(z_value + z_crit * se)
+    return float(low), float(high), []
+
+
+def _corr_guard(x: np.ndarray, y: np.ndarray, method: str) -> dict | None:
+    """相关计算的共同前置检查；返回 None 表示可以继续。"""
+    if len(x) < 3:
+        return _empty_result(method, "成对样本少于 3 对，无法计算相关")
+    if _safe_var(x) == 0 or _safe_var(y) == 0:
+        return _empty_result(method, "某一列方差为 0，无法计算相关")
+    return None
+
+
+def pearson_corr(x: Iterable[float], y: Iterable[float], alpha: float = 0.05) -> dict:
+    """Pearson 线性相关：H0 为总体线性相关系数 ρ = 0。"""
+    a, b = pair_arrays(x, y)
+    blocked = _corr_guard(a, b, "pearson")
+    if blocked is not None:
+        return blocked
+    r_value, p_value = sps.pearsonr(a, b)
+    ci_low, ci_high, warnings = fisher_ci(float(r_value), len(a), alpha)
+    return {
+        "method": "pearson",
+        "estimate": float(r_value),
+        "ci_low": ci_low,
+        "ci_high": ci_high,
+        "statistic": float(r_value),
+        "df": float(len(a) - 2),
+        "standard_error": None,
+        "p_value": float(p_value),
+        "warnings": warnings,
+    }
+
+
+def spearman_corr(x: Iterable[float], y: Iterable[float], alpha: float = 0.05) -> dict:
+    """Spearman 秩相关：H0 为总体秩相关系数 ρ_s = 0；并列值按平均秩处理。"""
+    a, b = pair_arrays(x, y)
+    blocked = _corr_guard(a, b, "spearman")
+    if blocked is not None:
+        return blocked
+    rho, p_value = sps.spearmanr(a, b)
+    ci_low, ci_high, warnings = fisher_ci(float(rho), len(a), alpha)
+    warnings = list(warnings)
+    if len(np.unique(a)) < len(a) or len(np.unique(b)) < len(b):
+        warnings.append("存在并列值，秩相关按平均秩处理")
+    if ci_low is not None:
+        warnings.append("秩相关的置信区间为 Fisher z 近似值")
+    return {
+        "method": "spearman",
+        "estimate": float(rho),
+        "ci_low": ci_low,
+        "ci_high": ci_high,
+        "statistic": float(rho),
+        "df": float(len(a) - 2),
+        "standard_error": None,
+        "p_value": float(p_value),
+        "warnings": warnings,
+    }
+
+
+def permutation_corr(
+    x: Iterable[float],
+    y: Iterable[float],
+    B: int = 1000,
+    seed: int = 42,
+    return_null: bool = False,
+) -> dict:
+    """置换相关：H0 为两变量相互独立；统计量沿用 Pearson r，只给 p 不给 CI。"""
+    a, b = pair_arrays(x, y)
+    blocked = _corr_guard(a, b, "permutation_corr")
+    if blocked is not None:
+        return blocked
+    observed = float(sps.pearsonr(a, b).statistic)
+    rng = np.random.default_rng(seed)
+    null = np.empty(B) if return_null else None
+    count = 0
+    for index in range(B):
+        shuffled = rng.permutation(b)
+        value = float(sps.pearsonr(a, shuffled).statistic)
+        if null is not None:
+            null[index] = value
+        if abs(value) >= abs(observed) - 1e-12:
+            count += 1
+    result = {
+        "method": "permutation_corr",
+        "estimate": observed,
+        "ci_low": None,
+        "ci_high": None,
+        "statistic": observed,
+        "df": None,
+        "standard_error": None,
+        "p_value": float((count + 1) / (B + 1)),
+        "warnings": [f"置换次数 B={B}；统计量为 Pearson r；置换无置信区间"],
+    }
+    if null is not None:
+        result["null_distribution"] = null
+    return result

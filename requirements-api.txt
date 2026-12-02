@@ -1,0 +1,7 @@
+# FastAPI 层依赖（前后端分离重构）
+# Python 3.14.4；与 2026-11-30 本机环境一致，比赛提交按此复现
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+httpx==0.29.0
+python-multipart==0.0.34
