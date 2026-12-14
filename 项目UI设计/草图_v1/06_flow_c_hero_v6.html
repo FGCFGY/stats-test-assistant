@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>草图 C6 · 两页版 · 放大首屏</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #dde4ec;
+    --line-strong: #c6d0dc;
+    --primary: #123a5c;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1440px;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 460px at 6% -10%, rgba(15, 118, 110, .08), transparent 62%),
+      radial-gradient(760px 420px at 96% 10%, rgba(29, 91, 138, .07), transparent 60%),
+      var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { padding: 0 72px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 62px; border-bottom: 1px solid rgba(198, 208, 220, .7);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+  .brand-mark { position: relative; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--primary); overflow: hidden; }
+  .brand-mark svg { display: block; width: 100%; height: 100%; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 10px; }
+  .topbar-left { display: flex; align-items: center; gap: 22px; min-width: 0; }
+  .topnav { display: flex; align-items: center; gap: 6px; padding-left: 22px; border-left: 1px solid rgba(198,208,220,.8); }
+  .topnav-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 13px; border: 0; border-radius: 9px;
+    background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500;
+    cursor: pointer; transition: color .18s ease, background .18s ease;
+  }
+  .topnav-link:hover { color: var(--accent); background: rgba(15,118,110,.07); }
+  .nav-count {
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+    font-family: Consolas, monospace; font-size: 9.5px;
+  }
+  .track-badge { padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(15,118,110,.2); background: var(--accent-soft); color: var(--accent); font-size: 9.5px; letter-spacing: .06em; }
+  .sketch-stamp { padding: 5px 9px; border: 1px dashed var(--line-strong); border-radius: 6px; background: rgba(255,255,255,.55); letter-spacing: .08em; }
+
+  /* ---------- 第一页 ---------- */
+  .hero {
+    min-height: calc(100vh - 62px);
+    display: flex;
+    align-items: center;
+    padding: 20px 0;
+  }
+  .hero-track { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; }
+  .hero-copy { flex: 0 0 420px; min-width: 0; }
+  .kicker { color: var(--accent); font-size: 11px; letter-spacing: .14em; }
+  h1 { margin: 16px 0 16px; font-size: 52px; line-height: 1.16; letter-spacing: -.04em; }
+  .lede { margin: 0; max-width: 420px; color: var(--muted); font-size: 13.5px; line-height: 1.85; }
+
+  .down-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    height: 56px; margin-top: 30px; padding: 0 24px;
+    border: 1px solid rgba(15, 118, 110, .38); border-radius: 999px;
+    background: rgba(255, 255, 255, .78); color: var(--accent);
+    font: inherit; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; box-shadow: 0 12px 28px rgba(16, 35, 59, .08);
+    transition: background .18s ease, color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  .down-btn:hover {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+    transform: translateY(-1px); box-shadow: 0 16px 34px rgba(15, 118, 110, .24);
+  }
+  .down-btn svg { transition: transform .18s ease; }
+  .down-btn:hover svg { transform: translateY(2px); }
+
+  /* ---------- 中间：悬停抽屉 ---------- */
+  .sample-panel { width: 0; flex: 0 0 auto; opacity: 0; overflow: hidden; pointer-events: none; transition: width .55s cubic-bezier(.2,.8,.2,1), opacity .28s ease; }
+  .hero-track.is-open .sample-panel { width: 280px; opacity: 1; pointer-events: auto; }
+  .sample-inner {
+    width: 280px; padding: 16px 15px 13px;
+    border: 1px solid rgba(255,255,255,.92); border-radius: 18px;
+    background: rgba(255,255,255,.66); box-shadow: 0 18px 42px rgba(16,35,59,.08);
+    backdrop-filter: blur(12px);
+  }
+  .sample-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sample-head h2 { margin: 0; color: var(--accent); font-size: 10.5px; font-weight: 600; letter-spacing: .14em; }
+  .sample-head span { color: var(--faint); font-size: 9px; }
+  .sample-list { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+  .sample-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px;
+    background: rgba(255,255,255,.9); text-align: left; cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease;
+  }
+  .sample-item:hover { border-color: rgba(15,118,110,.38); background: #fff; transform: translateX(2px); }
+  .sample-item b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 600; }
+  .sample-item i { flex: none; font-style: normal; color: var(--faint); font-size: 8.5px; font-family: Consolas, monospace; }
+  .sample-foot { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 9px; border-top: 1px dashed rgba(198,208,220,.8); }
+  .sample-foot a { color: var(--accent); font-size: 9.5px; text-decoration: none; }
+
+  /* ---------- 右侧：第 0 层 · 数据 ---------- */
+  .upload-wrap { position: relative; flex: 0 0 560px; padding-bottom: 22px; }
+  .upload-wrap::before,
+  .upload-wrap::after { content: ""; position: absolute; border: 1px solid rgba(198,208,220,.55); border-radius: 22px; background: rgba(255,255,255,.48); }
+  .upload-wrap::before { top: 9px; left: 6px; right: -6px; bottom: 13px; }
+  .upload-wrap::after { top: 18px; left: 12px; right: -12px; bottom: 4px; background: rgba(255,255,255,.3); }
+
+  .demo-tab {
+    position: absolute; left: -24px; top: 50%; z-index: 3; transform: translateY(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    width: 48px; padding: 18px 0;
+    border: 1px solid rgba(15,118,110,.45); border-radius: 12px;
+    background: linear-gradient(180deg, #12877c 0%, #0b5f58 100%);
+    color: #fff; font-size: 12.5px; font-weight: 600; letter-spacing: .16em;
+    writing-mode: vertical-rl; text-orientation: mixed;
+    cursor: pointer; box-shadow: 0 14px 30px rgba(15,118,110,.28);
+    transition: opacity .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease;
+  }
+  .demo-tab::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: tabPulse 2.2s ease-in-out infinite; }
+  .demo-tab:hover { background: linear-gradient(180deg, #16a094 0%, #0d6f66 100%); transform: translateY(-50%) translateX(-3px); }
+  .hero-track.is-open .demo-tab { opacity: 0; pointer-events: none; }
+  @keyframes tabPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.35); }
+    50% { box-shadow: 0 0 0 6px rgba(255,255,255,.1); }
+  }
+
+  .upload-card {
+    position: relative; z-index: 1; padding: 26px;
+    border: 1px solid rgba(255,255,255,.95); border-radius: 22px;
+    background: rgba(255,255,255,.86); box-shadow: 0 26px 60px rgba(16,35,59,.11);
+    backdrop-filter: blur(14px);
+  }
+  .layer-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+  .layer-tag { color: var(--accent); font-size: 9.5px; letter-spacing: .14em; }
+  .upload-card h2 { margin: 5px 0 0; font-size: 24px; letter-spacing: -.02em; }
+  .upload-badge { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(15,118,110,.22); background: var(--accent-soft); color: var(--accent); font-size: 9px; letter-spacing: .08em; }
+  .upload-badge.is-ready { color: var(--ok, #15803d); background: var(--ok-soft, #e9f6ee); border-color: rgba(21,128,61,.2); }
+
+  .dropzone {
+    display: grid; place-items: center; gap: 10px; height: 210px; padding: 20px;
+    border: 1px dashed rgba(15,118,110,.35); border-radius: 16px;
+    background: linear-gradient(145deg, rgba(231,244,241,.9), rgba(233,240,250,.75));
+    font-size: 13.5px; text-align: center;
+  }
+  .dropzone svg { color: var(--accent); }
+  .dropzone b { font-size: 15px; font-weight: 600; }
+  .dropzone span { color: var(--faint); font-size: 10.5px; }
+  .upload-submit {
+    width: 100%; display: grid; place-items: center; height: 48px; margin-top: 16px;
+    border: 1px solid var(--primary); border-radius: 11px;
+    background: var(--primary); color: #fff; font-size: 12.5px; font-weight: 600;
+  }
+
+  .data-summary { display: none; }
+  body.is-ready .data-summary { display: block; }
+  body.is-ready .upload-body { display: none; }
+  .data-file {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 16px 18px; border: 1px solid rgba(15,118,110,.2); border-radius: 14px;
+    background: rgba(231,244,241,.62);
+  }
+  .data-file b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .data-file span { flex: none; color: var(--faint); font-size: 10.5px; white-space: nowrap; }
+  .reselect {
+    display: block; margin: 10px auto 0; padding: 0; border: 0; background: none;
+    color: var(--faint); font: inherit; font-size: 9.5px; text-decoration: underline; cursor: pointer;
+  }
+
+  /* ---------- 第二页：四层剖面 ---------- */
+  .stack-page {
+    min-height: calc(100vh - 62px);
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 20px 0 340px;
+    scroll-margin-top: 62px;
+  }
+  .stack-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+  .stack-head h2 { margin: 7px 0 4px; font-size: 26px; letter-spacing: -.02em; }
+  .stack-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .stack-legend { color: var(--faint); font-size: 9px; letter-spacing: .06em; text-align: right; line-height: 1.8; }
+  .stack-wrap { position: relative; padding-left: 64px; }
+  .stack-wrap::before { content: ""; position: absolute; left: 25px; top: 54px; bottom: 14px; width: 1px; background: linear-gradient(180deg, rgba(15,118,110,.5), rgba(15,118,110,.06)); }
+  .slabs { display: flex; flex-direction: column; gap: 16px; }
+  .slab {
+    position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 16px;
+    align-items: center; min-height: 92px; padding: 14px 20px;
+    border: 1px solid rgba(15,118,110,.4); border-radius: 14px;
+    background: linear-gradient(140deg, rgba(231,244,241,.98), rgba(255,255,255,.94));
+    box-shadow: 0 8px 0 #bfd9d4, 0 22px 40px rgba(16,35,59,.09);
+  }
+  .slab.is-secondary { border-color: var(--line); background: #fff; box-shadow: 0 8px 0 #e2e8ef, 0 18px 32px rgba(16,35,59,.05); }
+  .slab::before { content: ""; position: absolute; left: -44px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-radius: 50%; background: var(--accent); border: 2px solid var(--accent); box-shadow: 0 0 0 4px rgba(15,118,110,.14); }
+  .slab.is-secondary::before { background: #fff; border: 2px solid rgba(15,118,110,.35); box-shadow: none; }
+  .slab::after { content: attr(data-step); position: absolute; left: -52px; top: 50%; transform: translate(-100%, -50%); color: var(--accent); font-family: Consolas, monospace; font-size: 9px; }
+  .slab.is-secondary::after { color: var(--faint); }
+  .slab-index { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: #fff; font-family: Consolas, monospace; font-size: 11px; }
+  .slab.is-secondary .slab-index { background: rgba(15,118,110,.08); color: var(--accent); }
+  .slab h3 { margin: 0 0 4px; font-size: 16px; }
+  .slab p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+  .slab-side { display: flex; align-items: center; gap: 7px; }
+  .slab-tag { padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(15,118,110,.2); background: #fff; color: var(--accent); font-size: 9px; }
+  .slab.is-secondary .slab-tag { border-color: var(--line); background: #f8fafc; color: var(--faint); }
+  .stack-foot { margin: 18px 0 0; color: var(--faint); font-size: 10.5px; text-align: right; }
+
+  /* ---------- 04 结论：悬停讲解 ---------- */
+  .slab.is-target { cursor: help; }
+  .slab.is-target:hover { border-color: rgba(15,118,110,.55); }
+  .slab.is-explained { border-color: rgba(15,118,110,.75); box-shadow: 0 8px 0 #a9cfc8, 0 24px 46px rgba(16,35,59,.12); }
+
+  .explain-hint {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; border: 1px dashed rgba(15,118,110,.35); border-radius: 999px;
+    background: rgba(255,255,255,.7); color: var(--accent); font-size: 8.5px;
+  }
+  .explain-hint::before {
+    content: "i"; width: 12px; height: 12px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 8px;
+  }
+
+  .explain-card {
+    position: absolute; left: 0; top: 0; z-index: 12;
+    width: 560px; padding: 0 0 16px;
+    border: 1px solid rgba(15,118,110,.35); border-radius: 16px;
+    background: #fff; box-shadow: 0 24px 60px rgba(16,35,59,.18);
+    opacity: 0; pointer-events: none; transform: translateY(6px);
+    transition: opacity .2s ease, transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+  }
+  .explain-card.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  .explain-card.is-pinned { border-color: rgba(15,118,110,.8); box-shadow: 0 28px 70px rgba(16,35,59,.22); }
+  .explain-card::before {
+    content: ""; position: absolute; top: -7px; left: var(--arrow-left, 50%); width: 12px; height: 12px; margin-left: -6px;
+    background: #fff; border-left: 1px solid rgba(15,118,110,.35); border-top: 1px solid rgba(15,118,110,.35);
+    transform: rotate(45deg);
+  }
+  .explain-card.is-pinned::before { border-color: rgba(15,118,110,.8); }
+
+  .kw { padding-bottom: 1px; border-bottom: 1px dashed rgba(15,118,110,.55); color: var(--ink); cursor: help; }
+  .kw:hover { border-bottom-style: solid; border-bottom-color: var(--accent); }
+  .sample-item.is-explained { border-color: rgba(15,118,110,.7); background: #fff; }
+
+  .explain-progress { height: 4px; overflow: hidden; border-radius: 16px 16px 0 0; background: rgba(15,118,110,.12); }
+  .explain-progress i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--accent), #2aa79b); }
+  .explain-card.is-pinned .explain-progress i { width: 100%; }
+
+  .explain-close {
+    position: absolute; top: 12px; right: 12px; width: 24px; height: 24px;
+    border: 1px solid var(--line); border-radius: 7px; background: #fff;
+    color: var(--faint); font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .explain-close:hover { color: var(--ink); border-color: var(--line-strong); }
+
+  .explain-body { padding: 16px 22px 0; }
+  .explain-kicker { color: var(--accent); font-size: 9.5px; letter-spacing: .12em; }
+  .explain-card h4 { margin: 7px 0 10px; font-size: 17px; letter-spacing: -.01em; }
+  .explain-card ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+  .explain-card li { margin-bottom: 7px; }
+  .explain-card li b { color: var(--ink); }
+  .explain-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 10.5px; font-weight: 600; }
+
+  /* ---------- 左侧检验记录抽屉 ---------- */
+  .drawer-backdrop {
+    position: fixed; inset: 0; z-index: 40; background: rgba(16,35,59,.28);
+    opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .drawer-backdrop.is-open { opacity: 1; pointer-events: auto; }
+  .history-drawer {
+    position: fixed; left: 0; top: 62px; bottom: 0; z-index: 41; width: 380px;
+    padding: 22px 20px; background: #fff; border-right: 1px solid var(--line);
+    box-shadow: 24px 0 60px rgba(16,35,59,.18); overflow: auto;
+    transform: translateX(-100%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+  }
+  .history-drawer.is-open { transform: translateX(0); }
+  .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .drawer-head h2 { margin: 5px 0 0; font-size: 20px; }
+  .drawer-close {
+    width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; color: var(--faint); font: inherit; font-size: 17px; line-height: 1; cursor: pointer;
+  }
+  .drawer-sub { margin: 8px 0 18px; color: var(--faint); font-size: 10px; }
+  .drawer-list { display: flex; flex-direction: column; gap: 10px; }
+  .history-item { padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfd; }
+  .history-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .history-card { color: var(--accent); font-size: 9px; letter-spacing: .06em; }
+  .history-status { padding: 1px 6px; border-radius: 999px; font-size: 8.5px; }
+  .history-status.ok { color: #15803d; background: #e9f6ee; }
+  .history-status.no { color: var(--faint); background: #f1f4f8; }
+  .history-status.warn { color: #b45309; background: #fdf3e7; }
+  .history-title { margin-top: 7px; font-size: 12.5px; font-weight: 600; }
+  .history-meta { margin-top: 4px; color: var(--faint); font-size: 9px; font-family: Consolas, monospace; }
+  .drawer-foot { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--faint); font-size: 9.5px; text-align: center; }
+
+  /* ---------- 站内术语页 / 开发者信息（设计示意） ---------- */
+  .subpage {
+    position: fixed; inset: 0; z-index: 50; display: none; overflow: auto;
+    background:
+      radial-gradient(900px 460px at 6% -10%, rgba(15,118,110,.08), transparent 62%),
+      radial-gradient(760px 420px at 96% 10%, rgba(29,91,138,.07), transparent 60%),
+      var(--bg);
+  }
+  .subpage.is-open { display: block; }
+  .subpage-top {
+    position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+    height: 62px; padding: 0 72px; border-bottom: 1px solid rgba(198,208,220,.7);
+    background: rgba(238,241,245,.92); backdrop-filter: blur(10px);
+  }
+  .subpage-back {
+    border: 0; background: none; color: var(--accent); font: inherit; font-size: 10.5px; cursor: pointer;
+  }
+  .subpage-body { max-width: 1100px; margin: 0 auto; padding: 42px 0 60px; }
+  .subpage-body h1 { margin: 12px 0 10px; font-size: 40px; letter-spacing: -.03em; }
+  .subpage-lede { max-width: 640px; margin: 0 0 28px; color: var(--muted); font-size: 13px; line-height: 1.85; }
+  .glossary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .glossary-card { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .glossary-card h2 { margin: 0 0 8px; font-size: 18px; }
+  .glossary-card p { margin: 0 0 12px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+  .glossary-card span { color: var(--accent); font-size: 9.5px; }
+  .subpage-note { margin-top: 24px; color: var(--faint); font-size: 9.5px; }
+  .developer-card { display: flex; align-items: center; gap: 16px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+  .developer-avatar { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--primary); color: #fff; font-size: 18px; }
+  .developer-card h2 { margin: 0 0 5px; font-size: 17px; }
+  .developer-card p { margin: 0; color: var(--muted); font-size: 11px; }
+  .developer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .developer-grid > div { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .developer-grid b { color: var(--accent); font-size: 11px; }
+  .developer-grid p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.8; }
+  .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .help-step { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .help-step span { color: var(--accent); font-family: Consolas, monospace; font-size: 11px; }
+  .help-step h2 { margin: 8px 0 7px; font-size: 17px; }
+  .help-step p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+  .help-faq { margin-top: 20px; padding: 20px; border: 1px dashed var(--line-strong); border-radius: 14px; background: rgba(255,255,255,.6); }
+  .help-faq h2 { margin: 0 0 10px; font-size: 16px; }
+  .help-faq p { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+  .help-faq b { color: var(--ink); }
+
+  .sketch-note { position: fixed; right: 18px; bottom: 14px; z-index: 20; padding: 6px 9px; border: 1px dashed var(--line-strong); border-radius: 6px; background: rgba(255,255,255,.7); color: var(--faint); font-size: 9px; }
+  .sketch-note a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#123a5c"/><path d="M5.5 28 C9 28 9.5 12 18 12 C26.5 12 27 28 30.5 28 Z" fill="#ffffff" opacity=".96"/><line x1="18" y1="7" x2="18" y2="30" stroke="#5eead4" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="12" r="2" fill="#5eead4"/></svg></span>统计慢镜头</div>
+        <nav class="topnav" aria-label="站内导航">
+          <button type="button" class="topnav-link" data-view="glossary">站内术语页</button>
+          <button type="button" class="topnav-link" data-drawer="history">检验记录<span class="nav-count">3</span></button>
+          <button type="button" class="topnav-link" data-view="developer">开发者信息</button>
+          <button type="button" class="topnav-link" data-view="help">使用帮助</button>
+        </nav>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-track" id="heroTrack">
+        <div class="hero-copy">
+          <div class="kicker">统计慢镜头 · 会讲解的统计检验助手</div>
+          <h1>将一次统计分析，<br>从细节处展开。</h1>
+          <p class="lede">结果、前提、口径、边界，一层一层看清楚。</p>
+
+          <button class="down-btn" type="button" id="downBtn">
+            往下看：剖面 01–04
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M6.5 13.5L12 19l5.5-5.5" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="sample-panel">
+          <div class="sample-inner">
+            <div class="sample-head"><h2>教学示例数据</h2><span>3 份</span></div>
+            <div class="sample-list">
+              <button class="sample-item" type="button" data-explain="sample_renewal"><b>课程续报 · 模拟</b><i>6000 × 14</i></button>
+              <button class="sample-item" type="button" data-explain="sample_corr"><b>相关方法 · 模拟</b><i>3000 × 8</i></button>
+              <button class="sample-item" type="button" data-explain="sample_credit"><b>信用评分样例</b><i>5000 × 11</i></button>
+            </div>
+            <div class="sample-foot"><a href="#">上传自己的 CSV →</a></div>
+          </div>
+        </div>
+
+        <div class="upload-wrap">
+          <button class="demo-tab" type="button" id="demoTab" aria-expanded="false">使用教学演示数据</button>
+
+          <div class="upload-card">
+            <div class="layer-head">
+              <div>
+                <div class="layer-tag">第 0 层</div>
+                <h2>数据</h2>
+              </div>
+              <span class="upload-badge" id="cardBadge">CSV</span>
+            </div>
+
+            <div class="upload-body">
+              <div class="dropzone">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 16V5" />
+                  <path d="M7.5 9.5L12 5l4.5 4.5" />
+                  <path d="M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2" />
+                </svg>
+                <b>拖拽 CSV，或点击选择</b>
+                <span>单表行级 · 20 MB 以内</span>
+              </div>
+              <button class="upload-submit" type="button">选择 CSV 文件</button>
+            </div>
+
+            <div class="data-summary">
+              <div class="data-file">
+                <b>renewal_demo_6000.csv</b>
+                <span>6,000 行 × 14 列</span>
+              </div>
+              <button class="upload-submit" type="button">确认选择此数据</button>
+              <button class="reselect" type="button">重新选择数据</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stack-page" id="stack">
+      <div class="stack-head">
+        <div>
+          <div class="kicker">剖面 01–04 · 一次检验</div>
+          <h2>你看到的结论，下面压着三层工作</h2>
+          <p>第 0 层是数据，下面四层是检验；从上往下看是一条结论，从下往上看是一次完整的检验。</p>
+        </div>
+        <div class="stack-legend">表面 · 结论<br>底层 · 数据</div>
+      </div>
+
+      <div class="stack-wrap">
+        <div class="slabs">
+          <article class="slab is-target" data-step="04" id="verdictSlab" data-explain="verdict">
+            <div class="slab-index">04</div>
+            <div><h3>结论：不只是一句“显著”</h3><p>效应量、置信区间、稳健性，一起决定这句话能说到哪。</p></div>
+            <div class="slab-side">
+              <span class="slab-tag">表面</span>
+              <span class="explain-hint">悬停讲解</span>
+            </div>
+          </article>
+          <article class="slab is-secondary is-target" data-step="03" data-explain="method">
+            <div class="slab-index">03</div>
+            <div><h3>方案：方法和前提</h3><p>在任务卡白名单里选方法，逐条检查前提，不满足就换方法或降级结论。</p></div>
+            <div class="slab-side"><span class="slab-tag">方法层</span><span class="explain-hint">悬停讲解</span></div>
+          </article>
+          <article class="slab is-secondary is-target" data-step="02" data-explain="caliber">
+            <div class="slab-index">02</div>
+            <div><h3>口径：目标、类型、去重、哨兵</h3><p>口径一变，样本就变；样本变了，结论不能沿用。</p></div>
+            <div class="slab-side"><span class="slab-tag">数据层</span><span class="explain-hint">悬停讲解</span></div>
+          </article>
+          <article class="slab is-secondary is-target" data-step="01" data-explain="data">
+            <div class="slab-index">01</div>
+            <div><h3>数据：一张表</h3><p>数据本身决定这次检验能问什么。</p></div>
+            <div class="slab-side"><span class="slab-tag">底层</span><span class="explain-hint">悬停讲解</span></div>
+          </article>
+        </div>
+      </div>
+      <p class="stack-foot">四层都过关，结论才站得住。</p>
+    </section>
+  </div>
+
+  <div class="explain-card" id="globalExplain" role="tooltip">
+    <div class="explain-progress"><i id="explainProgress"></i></div>
+    <button class="explain-close" type="button" id="explainClose" aria-label="关闭讲解">×</button>
+    <div class="explain-body">
+      <div class="explain-kicker" id="explainKicker"></div>
+      <h4 id="explainTitle"></h4>
+      <ol id="explainList"></ol>
+      <p class="explain-foot" id="explainFoot"></p>
+    </div>
+  </div>
+
+  <div class="drawer-backdrop" id="historyBackdrop"></div>
+  <aside class="history-drawer" id="historyDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div><div class="kicker">HISTORY</div><h2>检验记录</h2></div>
+      <button class="drawer-close" type="button" id="drawerClose" aria-label="关闭检验记录">×</button>
+    </div>
+    <p class="drawer-sub">只读展示 · 仅保留 verified 结果 · 设计示意</p>
+    <div class="drawer-list">
+      <article class="history-item">
+        <div class="history-top"><span class="history-card">两组均值差异</span><span class="history-status ok">显著</span></div>
+        <div class="history-title">续报金额 · 是否续报</div>
+        <div class="history-meta">2026-12-13 21:40 · n = 6,000 · Welch t</div>
+      </article>
+      <article class="history-item">
+        <div class="history-top"><span class="history-card">两组比例差异</span><span class="history-status no">不显著</span></div>
+        <div class="history-title">是否续报 · 渠道 A / B</div>
+        <div class="history-meta">2026-12-13 20:12 · n = 5,800 · 两比例 z</div>
+      </article>
+      <article class="history-item">
+        <div class="history-top"><span class="history-card">关系 · 两变量相关</span><span class="history-status warn">需谨慎</span></div>
+        <div class="history-title">学习时长 · 续报金额</div>
+        <div class="history-meta">2026-12-12 16:05 · n = 3,000 · Spearman</div>
+      </article>
+    </div>
+    <div class="drawer-foot">设计示意：真实记录来自历史接口，当前不提供重算</div>
+  </aside>
+
+  <section class="subpage" id="glossaryPage" aria-hidden="true">
+    <header class="subpage-top">
+      <button class="subpage-back" type="button" data-close-view>← 返回首页</button>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#123a5c"/><path d="M5.5 28 C9 28 9.5 12 18 12 C26.5 12 27 28 30.5 28 Z" fill="#ffffff" opacity=".96"/><line x1="18" y1="7" x2="18" y2="30" stroke="#5eead4" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="12" r="2" fill="#5eead4"/></svg></span>统计慢镜头</div>
+      <span class="sketch-stamp">设计示意 · 术语页</span>
+    </header>
+    <main class="subpage-body">
+      <div class="kicker">GLOSSARY · 站内优先</div>
+      <h1>站内术语页</h1>
+      <p class="subpage-lede">讲解框里带虚线下划线的词，最终都会落到这里。先给一句人话，再给严格定义；外部百科只作为延伸阅读。</p>
+      <div class="glossary-grid">
+        <article class="glossary-card"><h2>统计显著性</h2><p>p 值小于阈值时，我们说结果在统计上显著；它只描述“在原假设下出现当前结果的概率”，不说明效应大小或实际重要性。</p><span>延伸阅读：维基百科 / 百度百科（待接入）</span></article>
+        <article class="glossary-card"><h2>P 值</h2><p>在原假设成立时，观察到当前或更极端结果的概率；它不是“原假设为真的概率”。</p><span>延伸阅读：维基百科 / 百度百科（待接入）</span></article>
+        <article class="glossary-card"><h2>效应量</h2><p>衡量差异或关联有多大，不会被样本量直接放大；显著但效应量小，结论的实际意义有限。</p><span>延伸阅读：维基百科 / 百度百科（待接入）</span></article>
+        <article class="glossary-card"><h2>置信区间</h2><p>估计值的不确定性范围；区间的位置和宽度一起告诉我们，这句话能说到哪。</p><span>延伸阅读：维基百科 / 百度百科（待接入）</span></article>
+      </div>
+      <p class="subpage-note">设计示意：术语页尚未实现，当前关键词只加下划线、不跳转。</p>
+    </main>
+  </section>
+
+  <section class="subpage" id="developerPage" aria-hidden="true">
+    <header class="subpage-top">
+      <button class="subpage-back" type="button" data-close-view>← 返回首页</button>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#123a5c"/><path d="M5.5 28 C9 28 9.5 12 18 12 C26.5 12 27 28 30.5 28 Z" fill="#ffffff" opacity=".96"/><line x1="18" y1="7" x2="18" y2="30" stroke="#5eead4" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="12" r="2" fill="#5eead4"/></svg></span>统计慢镜头</div>
+      <span class="sketch-stamp">设计示意 · 开发者页</span>
+    </header>
+    <main class="subpage-body">
+      <div class="kicker">DEVELOPER</div>
+      <h1>开发者信息</h1>
+      <p class="subpage-lede">一个统计专业研究生，把统计检验里最容易踩的坑，做成一套能讲清楚的工具。</p>
+      <div class="developer-card">
+        <div class="developer-avatar">统</div>
+        <div>
+          <h2>统计专业研究生 · 独立开发</h2>
+          <p>2026 TRAE AI 创造力大赛 · 学习科研赛道</p>
+        </div>
+      </div>
+      <div class="developer-grid">
+        <div><b>项目</b><p>统计慢镜头：面向二分类截面数据的可信统计检验与讲解工具。</p></div>
+        <div><b>技术</b><p>确定性统计引擎 + 6 类结果块 + 证据包 + 站内讲解层。</p></div>
+        <div><b>联系</b><p>比赛期间通过 TRAE 社区联系；正式版会补充项目主页。</p></div>
+      </div>
+      <p class="subpage-note">设计示意：开发者页尚未实现，正式版会补充头像、主页与联系方式。</p>
+    </main>
+  </section>
+
+  <section class="subpage" id="helpPage" aria-hidden="true">
+    <header class="subpage-top">
+      <button class="subpage-back" type="button" data-close-view>← 返回首页</button>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#123a5c"/><path d="M5.5 28 C9 28 9.5 12 18 12 C26.5 12 27 28 30.5 28 Z" fill="#ffffff" opacity=".96"/><line x1="18" y1="7" x2="18" y2="30" stroke="#5eead4" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="12" r="2" fill="#5eead4"/></svg></span>统计慢镜头</div>
+      <span class="sketch-stamp">设计示意 · 使用帮助</span>
+    </header>
+    <main class="subpage-body">
+      <div class="kicker">HELP</div>
+      <h1>使用帮助</h1>
+      <p class="subpage-lede">第一次用，按这四步走；每一步都有讲解，不用先背统计。</p>
+      <div class="help-grid">
+        <article class="help-step"><span>01</span><h2>选数据</h2><p>上传 CSV，或从首页左侧「教学示例数据」里挑一份；先看文件名和行列数。</p></article>
+        <article class="help-step"><span>02</span><h2>确认口径</h2><p>目标、正类、类型、去重、哨兵；口径一变，样本就变，结论不能沿用。</p></article>
+        <article class="help-step"><span>03</span><h2>选意图</h2><p>比较、关系、比例、质量；系统会匹配方法并检查前提。</p></article>
+        <article class="help-step"><span>04</span><h2>看结论</h2><p>效应量、置信区间、前提和边界一起看；再用探索性检验看结论有多稳。</p></article>
+      </div>
+      <div class="help-faq">
+        <h2>常见问题</h2>
+        <p><b>没有数据怎么办？</b>先用教学示例数据走一遍。</p>
+        <p><b>显著就说明结论可靠吗？</b>不；还要看效应量、区间、前提和稳健性。</p>
+        <p><b>为什么有的分析被阻断？</b>数据或前提不满足时，系统不会硬算。</p>
+      </div>
+      <p class="subpage-note">设计示意：使用帮助页尚未实现。</p>
+    </main>
+  </section>
+
+  <div class="sketch-note">
+    草图：<a href="?state=ready">看选择后的数据简介</a> · <a href="?page=2">看第二页剖面</a> · <a href="?page=2&amp;explain=1">看 04 讲解</a>
+  </div>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const track = document.getElementById("heroTrack");
+      const tab = document.getElementById("demoTab");
+      const badge = document.getElementById("cardBadge");
+      let closeTimer = null;
+
+      if (params.get("state") === "ready") {
+        document.body.classList.add("is-ready");
+        badge.textContent = "已选择";
+        badge.classList.add("is-ready");
+      }
+
+      function open() {
+        window.clearTimeout(closeTimer);
+        track.classList.add("is-open");
+        tab.setAttribute("aria-expanded", "true");
+      }
+      function close() {
+        track.classList.remove("is-open");
+        tab.setAttribute("aria-expanded", "false");
+      }
+
+      tab.addEventListener("mouseenter", open);
+      tab.addEventListener("focus", open);
+      tab.addEventListener("click", open);
+      track.addEventListener("mouseleave", function () {
+        closeTimer = window.setTimeout(close, 180);
+      });
+      track.addEventListener("mouseenter", function () {
+        window.clearTimeout(closeTimer);
+      });
+
+      document.getElementById("downBtn").addEventListener("click", function () {
+        document.getElementById("stack").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      const EXPLAINS = {
+        verdict: {
+          kicker: "讲解 · 04 结论",
+          title: '为什么结论不只是“<span class="kw">显著</span>”？',
+          items: [
+            '<b><span class="kw">p 值</span>只回答一件事</b>：如果两组真的没差异，看到当前结果的概率有多大。',
+            '<b><span class="kw">显著</span>不等于效应大</b>：样本越大越容易显著；显著也不等于结论有用。',
+            '<b>所以还要看</b>：<span class="kw">效应量</span>、<span class="kw">置信区间</span>、前提检查和稳健性，才能决定这句话能说到哪。'
+          ],
+          foot: "显著只是入场券，不是结论本身。"
+        },
+        method: {
+          kicker: "讲解 · 03 方案",
+          title: "为什么先看方法和前提？",
+          items: [
+            "<b>方法要匹配数据类型和问题</b>：不是越高级越好，任务卡会先限定可选方法。",
+            "<b>前提不满足，结果就不可信</b>：系统会换方法或降级结论，而不是硬算。",
+            "<b>白名单让选择可解释</b>：每个方法为什么被选中，都要能说出来。"
+          ],
+          foot: "先问“这个方法配不配”，再问“结果显不显著”。"
+        },
+        caliber: {
+          kicker: "讲解 · 02 口径",
+          title: "为什么口径要先固定？",
+          items: [
+            "<b>目标与正类决定比较方向</b>：正类换边，均值差和结论方向都会变。",
+            "<b>类型决定哪些方法可用</b>：连续、计数、分类能问的问题不一样。",
+            "<b>去重和哨兵码改变样本</b>：样本变了，结论不能沿用。"
+          ],
+          foot: "口径不是准备工作，它本身就是结论的一部分。"
+        },
+        data: {
+          kicker: "讲解 · 01 数据",
+          title: "为什么数据是第 0 层？",
+          items: [
+            "<b>数据结构决定能问什么问题</b>：有什么字段、什么类型，决定了可用的检验。",
+            "<b>样本量、缺失和异常会影响每一步</b>：后面的前提检查和区间估计都从这里出发。",
+            "<b>先把数据看清楚</b>：数据没看清，方法和结论都容易站不住。"
+          ],
+          foot: "数据不是背景，它是整条检验链的起点。"
+        },
+        sample_renewal: {
+          kicker: "教学示例 · 课程续报",
+          title: "这个示例用来测什么？",
+          items: [
+            "<b>口径敏感性</b>：同一份数据换缺失、离群和拒答码处理，结论会怎么变。",
+            "<b>完整流程</b>：从目标、类型、去重到均值差异与稳健性，一次走完。",
+            "<b>适合第一次体验</b>：默认示例，直接载入就能看完整讲解。"
+          ],
+          foot: "想先看“口径如何影响结论”，用它。"
+        },
+        sample_corr: {
+          kicker: "教学示例 · 相关方法",
+          title: "这个示例用来测什么？",
+          items: [
+            "<b>三种相关方法</b>：三对变量分别对应 Pearson、Spearman 和置换相关。",
+            "<b>方法选择的影响</b>：同一份数据换方法，结论和解释会怎么变。",
+            "<b>适合理解 H0</b>：不同方法回答的“没关系”不是同一个意思。"
+          ],
+          foot: "想比较“方法差异”，用它。"
+        },
+        sample_credit: {
+          kicker: "教学示例 · 信用评分",
+          title: "这个示例用来测什么？",
+          items: [
+            "<b>真实业务字段</b>：历史实测样例，用来对照类型判定和口径设置。",
+            "<b>目标分布</b>：正负类不均衡时，比例和均值差异的解释要注意什么。",
+            "<b>演示与正式证据的边界</b>：样例只作对照，不替代正式数据结论。"
+          ],
+          foot: "想看真实字段长什么样，用它。"
+        }
+      };
+
+      const card = document.getElementById("globalExplain");
+      const fill = document.getElementById("explainProgress");
+      const closeBtn = document.getElementById("explainClose");
+      const kickerEl = document.getElementById("explainKicker");
+      const titleEl = document.getElementById("explainTitle");
+      const listEl = document.getElementById("explainList");
+      const footEl = document.getElementById("explainFoot");
+      let activeTarget = null;
+      let pinned = false;
+      let showTimer = null;
+      let hideTimer = null;
+      let pinTimer = null;
+
+      function resetProgress() {
+        fill.style.transition = "none";
+        fill.style.width = "0";
+      }
+
+      function buildContent(key) {
+        const data = EXPLAINS[key];
+        if (!data) return;
+        kickerEl.textContent = data.kicker;
+        titleEl.innerHTML = data.title;
+        listEl.innerHTML = data.items.map(function (item) { return "<li>" + item + "</li>"; }).join("");
+        footEl.textContent = data.foot;
+      }
+
+      function positionCard(target) {
+        const rect = target.getBoundingClientRect();
+        const scrollX = window.scrollX || window.pageXOffset || 0;
+        const scrollY = window.scrollY || window.pageYOffset || 0;
+        const width = 560;
+        const margin = 16;
+        let left = rect.left + scrollX + rect.width / 2 - width / 2;
+        left = Math.max(margin, Math.min(left, document.documentElement.clientWidth - width - margin));
+        let top = rect.bottom + scrollY + 14;
+        card.style.left = left + "px";
+        card.style.top = top + "px";
+        const arrow = rect.left + scrollX + rect.width / 2 - left;
+        card.style.setProperty("--arrow-left", Math.max(24, Math.min(width - 24, arrow)) + "px");
+      }
+
+      function showCard(target) {
+        if (pinned && activeTarget === target) return;
+        if (pinned && activeTarget !== target) closeCard();
+        activeTarget = target;
+        buildContent(target.dataset.explain);
+        positionCard(target);
+        card.classList.add("is-visible");
+        target.classList.add("is-explained");
+        resetProgress();
+        window.requestAnimationFrame(function () {
+          fill.style.transition = "width 2.4s linear";
+          fill.style.width = "100%";
+        });
+        window.clearTimeout(pinTimer);
+        pinTimer = window.setTimeout(pinCard, 2400);
+      }
+
+      function pinCard() {
+        pinned = true;
+        card.classList.add("is-pinned");
+        if (activeTarget) activeTarget.classList.add("is-explained");
+      }
+
+      function hideCard() {
+        if (pinned) return;
+        window.clearTimeout(showTimer);
+        window.clearTimeout(pinTimer);
+        card.classList.remove("is-visible", "is-pinned");
+        if (activeTarget) activeTarget.classList.remove("is-explained");
+        activeTarget = null;
+        resetProgress();
+      }
+
+      function closeCard() {
+        pinned = false;
+        window.clearTimeout(showTimer);
+        window.clearTimeout(hideTimer);
+        window.clearTimeout(pinTimer);
+        card.classList.remove("is-visible", "is-pinned");
+        if (activeTarget) activeTarget.classList.remove("is-explained");
+        activeTarget = null;
+        resetProgress();
+      }
+
+      function scheduleHide() {
+        if (pinned) return;
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(hideCard, 140);
+      }
+
+      function start(target) {
+        window.clearTimeout(hideTimer);
+        if (pinned && activeTarget === target) return;
+        if (pinned && activeTarget !== target) closeCard();
+        window.clearTimeout(showTimer);
+        activeTarget = target;
+        showTimer = window.setTimeout(function () { showCard(target); }, 600);
+      }
+
+      document.querySelectorAll("[data-explain]").forEach(function (element) {
+        element.addEventListener("mouseenter", function () { start(element); });
+        element.addEventListener("mouseleave", scheduleHide);
+        element.addEventListener("click", function () {
+          if (pinned && activeTarget === element) closeCard();
+        });
+      });
+
+      card.addEventListener("mouseenter", function () { window.clearTimeout(hideTimer); });
+      card.addEventListener("mouseleave", scheduleHide);
+      closeBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        closeCard();
+      });
+      document.addEventListener("pointerdown", function (event) {
+        if (pinned && activeTarget && !card.contains(event.target) && !activeTarget.contains(event.target)) {
+          closeCard();
+        }
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeCard();
+      });
+
+      if (params.get("explain") === "1") {
+        window.setTimeout(function () {
+          const target = document.getElementById("verdictSlab");
+          if (target) {
+            showCard(target);
+            pinCard();
+          }
+        }, 400);
+      }
+
+      const historyDrawer = document.getElementById("historyDrawer");
+      const historyBackdrop = document.getElementById("historyBackdrop");
+      const drawerClose = document.getElementById("drawerClose");
+
+      function openDrawer() {
+        historyBackdrop.classList.add("is-open");
+        historyDrawer.classList.add("is-open");
+        historyDrawer.setAttribute("aria-hidden", "false");
+      }
+
+      function closeDrawer() {
+        historyBackdrop.classList.remove("is-open");
+        historyDrawer.classList.remove("is-open");
+        historyDrawer.setAttribute("aria-hidden", "true");
+      }
+
+      document.querySelector('[data-drawer="history"]').addEventListener("click", openDrawer);
+      drawerClose.addEventListener("click", closeDrawer);
+      historyBackdrop.addEventListener("click", closeDrawer);
+
+      function openView(name) {
+        const page = document.getElementById(name + "Page");
+        if (!page) return;
+        page.classList.add("is-open");
+        page.setAttribute("aria-hidden", "false");
+      }
+
+      function closeViews() {
+        document.querySelectorAll(".subpage.is-open").forEach(function (page) {
+          page.classList.remove("is-open");
+          page.setAttribute("aria-hidden", "true");
+        });
+      }
+
+      document.querySelectorAll("[data-view]").forEach(function (element) {
+        element.addEventListener("click", function () { openView(element.dataset.view); });
+      });
+      document.querySelectorAll("[data-close-view]").forEach(function (element) {
+        element.addEventListener("click", closeViews);
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          closeDrawer();
+          closeViews();
+        }
+      });
+
+      if (params.get("view") === "history") openDrawer();
+      if (params.get("view") === "glossary" || params.get("view") === "developer" || params.get("view") === "help") {
+        openView(params.get("view"));
+      }
+
+      if (params.get("page") === "2") {
+        window.setTimeout(function () {
+          document.getElementById("stack").scrollIntoView({ behavior: "auto", block: "start" });
+        }, 300);
+      }
+    })();
+  </script>
+</body>
+</html>

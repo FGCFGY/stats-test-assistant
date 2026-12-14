@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>草图 B · 慢镜头分镜</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #dde4ec;
+    --line-strong: #c6d0dc;
+    --primary: #123a5c;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --film: #0f2238;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1440px;
+    min-height: 900px;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 460px at 8% -10%, rgba(15, 118, 110, .08), transparent 62%),
+      radial-gradient(760px 420px at 96% 10%, rgba(29, 91, 138, .07), transparent 60%),
+      var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { padding: 0 72px 46px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0; border-bottom: 1px solid rgba(198, 208, 220, .7);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--primary); color: #fff; font-size: 14px;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 16px; color: var(--faint); font-size: 10px; }
+  .sketch-stamp { padding: 5px 9px; border: 1px dashed var(--line-strong); border-radius: 6px; background: rgba(255,255,255,.55); letter-spacing: .08em; }
+  .hero {
+    display: grid; grid-template-columns: 1.15fr .85fr; gap: 54px;
+    align-items: center; padding: 38px 0 24px;
+  }
+  .kicker { color: var(--accent); font-size: 11px; letter-spacing: .16em; }
+  h1 { margin: 14px 0 14px; font-size: 46px; line-height: 1.16; letter-spacing: -.035em; }
+  .lede { margin: 0; max-width: 540px; color: var(--muted); font-size: 14px; line-height: 1.9; }
+  .upload-card {
+    padding: 20px; border: 1px solid rgba(255,255,255,.9); border-radius: 18px;
+    background: rgba(255,255,255,.72); box-shadow: 0 22px 54px rgba(16, 35, 59, .09);
+    backdrop-filter: blur(14px);
+  }
+  .upload-card h2 { margin: 0 0 12px; font-size: 13px; }
+  .dropzone {
+    display: grid; place-items: center; gap: 6px; height: 110px; padding: 14px;
+    border: 1px dashed rgba(15, 118, 110, .35); border-radius: 12px;
+    background: linear-gradient(145deg, rgba(231,244,241,.85), rgba(233,240,250,.7));
+    font-size: 12px; text-align: center;
+  }
+  .dropzone span { color: var(--faint); font-size: 10px; }
+  .upload-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { flex: 1; display: grid; place-items: center; height: 34px; border-radius: 9px; border: 1px solid var(--line-strong); background: #fff; color: var(--ink); font-size: 11px; }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+  /* ---------- 慢镜头分镜 ---------- */
+  .film-section { margin-top: 8px; }
+  .film-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
+  .film-head h2 { margin: 8px 0 4px; font-size: 24px; letter-spacing: -.02em; }
+  .film-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .film-meta { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 10px; letter-spacing: .08em; }
+  .rec { width: 7px; height: 7px; border-radius: 50%; background: #d9534f; box-shadow: 0 0 0 3px rgba(217,83,79,.12); }
+
+  .strip {
+    position: relative; padding: 14px 20px; border-radius: 16px;
+    background: linear-gradient(160deg, #132a44, var(--film));
+    box-shadow: 0 24px 54px rgba(15,34,56,.28);
+  }
+  .perf {
+    height: 10px; border-radius: 3px;
+    background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(255,255,255,.16) 14px 24px);
+  }
+  .frames { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 14px 0; }
+  .frame {
+    position: relative; min-height: 172px; padding: 16px 16px 14px;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 11px;
+    background: rgba(255,255,255,.05); color: #dbe7f3;
+    transition: transform .2s ease, background .2s ease, border-color .2s ease;
+  }
+  .frame:hover { transform: translateY(-4px); background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.28); }
+  .frame.is-active {
+    transform: translateY(-6px); background: rgba(255,255,255,.97); color: var(--ink);
+    border-color: rgba(15,118,110,.45); box-shadow: 0 18px 34px rgba(0,0,0,.28);
+  }
+  .frame-index { font-family: Consolas, monospace; font-size: 10px; letter-spacing: .12em; color: #8fb3c9; }
+  .frame.is-active .frame-index { color: var(--accent); }
+  .frame h3 { margin: 12px 0 5px; font-size: 15px; }
+  .frame p { margin: 0; font-size: 10.5px; line-height: 1.7; color: #a9bccd; }
+  .frame.is-active p { color: var(--muted); }
+  .frame-time { position: absolute; right: 14px; top: 16px; font-family: Consolas, monospace; font-size: 9px; color: #7f98ad; }
+  .frame.is-active .frame-time { color: var(--faint); }
+  .seals { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+  .seal { padding: 3px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 9px; }
+
+  .timeline { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .time-label { font-family: Consolas, monospace; font-size: 9px; color: var(--faint); }
+  .track { position: relative; flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); }
+  .track-fill { position: absolute; inset: 0; border-radius: 2px; background: linear-gradient(90deg, rgba(15,118,110,.65), #5ec7b7); }
+  .playhead {
+    position: absolute; right: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+    border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 0 0 4px rgba(94,199,183,.18);
+  }
+  .film-foot { margin: 12px 0 0; color: var(--faint); font-size: 11px; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">统</span>统计慢镜头</div>
+      <div class="topbar-right">
+        <span>从问题到结论 · 每一步都有依据</span>
+        <span class="sketch-stamp">SKETCH B · 慢镜头分镜</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="kicker">统计慢镜头 · 会讲解的统计检验助手</div>
+        <h1>把一次统计检验，<br>剖开给你看。</h1>
+        <p class="lede">结果、前提、口径、边界，像剖面一样层层展开。</p>
+      </div>
+      <div class="upload-card">
+        <h2>上传数据</h2>
+        <div class="dropzone">拖拽文件到这里，或点击选择<span>CSV · 单表行级 · 20 MB 以内</span></div>
+        <div class="upload-actions">
+          <span class="btn primary">选择文件</span>
+          <span class="btn">载入示例数据</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="film-section">
+      <div class="film-head">
+        <div>
+          <div class="kicker">一次检验的四个镜头</div>
+          <h2>慢放每一步，结论才看得清</h2>
+          <p>四格分镜，像慢镜头一样逐格推进。</p>
+        </div>
+        <div class="film-meta"><span class="rec"></span>REC · 00:04 / 00:04</div>
+      </div>
+
+      <div class="strip">
+        <div class="perf"></div>
+        <div class="frames">
+          <article class="frame">
+            <div class="frame-index">01 / UPLOAD</div>
+            <div class="frame-time">00:00</div>
+            <h3>上传一张表</h3>
+            <p>CSV 单表、行级观测。</p>
+          </article>
+
+          <article class="frame">
+            <div class="frame-index">02 / DATA</div>
+            <div class="frame-time">00:01</div>
+            <h3>确认数据与口径</h3>
+            <p>目标、类型、去重、哨兵码。</p>
+          </article>
+
+          <article class="frame">
+            <div class="frame-index">03 / SCHEME</div>
+            <div class="frame-time">00:02</div>
+            <h3>选意图与生成方案</h3>
+            <p>方法、前提、B 值与警示清单。</p>
+          </article>
+
+          <article class="frame is-active">
+            <div class="frame-index">04 / RESULT</div>
+            <div class="frame-time">00:04</div>
+            <h3>看结论与稳健性</h3>
+            <p>效应量、置信区间、翻转矩阵。</p>
+            <div class="seals">
+              <span class="seal">前提已检查</span>
+              <span class="seal">证据可复现</span>
+            </div>
+          </article>
+        </div>
+        <div class="perf"></div>
+        <div class="timeline">
+          <span class="time-label">00:00</span>
+          <div class="track"><div class="track-fill"></div><div class="playhead"></div></div>
+          <span class="time-label">00:04</span>
+        </div>
+      </div>
+
+      <p class="film-foot">慢放每一步，结论才看得清。</p>
+    </section>
+  </div>
+</body>
+</html>

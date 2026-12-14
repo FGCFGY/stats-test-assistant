@@ -50,42 +50,58 @@ const INTENTS = [
   {
     id: "compare",
     title: "比较",
-    question: "两组有差别吗？",
-    example: "例：违约组与非违约组的收入均值是否不同？差异有多大，结论有多稳？",
-    tags: ["两组均值差异", "Welch t / 置换检验", "效应量 + 95% CI"],
-    footNote: "第一张任务卡",
-    cta: "开始比较 →",
+    question: "同一个量，在两组之间会有什么样的差异？",
+    cta: "开始比较",
     available: true,
     icon: <CompareIcon />,
+    points: [
+      ["常见问题", "两组均值有没有差异、差异有多大、结论稳不稳。"],
+      ["常用方法", "Welch t 检验、置换检验，配 Hedges' g 与 95% 置信区间。"],
+      ["前提", "两组独立、变量近似连续；方差不齐时用 Welch，不用合并方差 t。"],
+    ],
+    note: "先问“差多少”，再问“显不显著”。",
   },
   {
     id: "relation",
     title: "关系",
-    question: "两个变量有关系吗？",
-    example: "例：收入与逾期天数是否相关？相关有多强，结论有多稳？",
-    tags: ["两变量相关", "Pearson / Spearman", "r + 95% CI"],
-    footNote: "第二张任务卡",
-    cta: "开始相关分析 →",
+    question: "两个变量之间，会一起变化吗？",
+    cta: "开始相关分析",
     available: true,
     icon: <RelationIcon />,
+    points: [
+      ["常见问题", "两个变量是否一起变化、相关有多强、换方法后结论是否一致。"],
+      ["常用方法", "Pearson r、Spearman ρ、置换相关，配 r 的 95% 置信区间。"],
+      ["前提", "Pearson 要求近似线性、无明显离群点；否则改用 Spearman 或置换相关。"],
+    ],
+    note: "相关不等于因果。",
   },
   {
     id: "risk",
     title: "比例与风险",
-    question: "比例或坏率是多少？",
-    example: "例：不同客群的违约率差多少？这个差异在样本波动下还站得住吗？",
-    tags: ["比例检验", "风险差 / 风险比", "规划中"],
-    footNote: "任务卡规划中",
+    question: "这件事在整体里，占多大比例？",
+    cta: "开始比例估计",
+    available: true,
     icon: <RiskIcon />,
+    points: [
+      ["常见问题", "某个事件在整体里占多大比例、这个估计的区间有多宽。"],
+      ["常用方法", "Wilson 区间、Clopper-Pearson 精确区间，以及单比例检验。"],
+      ["前提", "二分类事件、样本独立；事件数很少时优先用精确区间。"],
+    ],
+    note: "比例小的时候，区间比点估计更有信息。",
   },
   {
     id: "quality",
     title: "质量",
-    question: "数据本身可靠吗？",
-    example: "例：缺失、重复、哨兵码和异常值是否会影响这次检验？",
-    tags: ["数据体检", "口径敏感性", "规划中"],
-    footNote: "任务卡规划中",
+    question: "这份数据本身，靠得住吗？",
+    cta: "开始数据体检",
+    available: true,
     icon: <QualityIcon />,
+    points: [
+      ["常见问题", "缺失、重复、哨兵码和异常值会不会改变这次结论。"],
+      ["常用方法", "缺失率与缺失模式、complete-case 分析、去重与哨兵码核查。"],
+      ["前提", "先确认缺失与重复的处理口径，再谈检验结果。"],
+    ],
+    note: "数据本身不可靠，方法再对也白搭。",
   },
 ];
 
@@ -150,20 +166,10 @@ export default function IntentPage() {
             <div className="intent-head">
               <div>
                 <p className="kicker">STEP 02 · INTENT</p>
-                <h1>你想回答哪类问题？</h1>
+                <h1>这份数据集，你更关心哪些问题？</h1>
                 <p className="lede">
-                  选一个方向，系统会匹配任务卡并检查前提；方法、阈值和结论都由确定性代码给出。
+                  从一个问题出发，用专业的统计分析回答你的问题，系统为你自动匹配恰当的方法。
                 </p>
-              </div>
-              <div className="intent-legend">
-                <span>
-                  <i className="dot" aria-hidden="true" />
-                  当前可用
-                </span>
-                <span>
-                  <i className="dot is-soon" aria-hidden="true" />
-                  规划中
-                </span>
               </div>
             </div>
 
@@ -181,28 +187,25 @@ export default function IntentPage() {
                   key={intent.id}
                   className={`intent-card ${intent.available ? "is-available" : "is-soon"}`}
                 >
-                  <div className="intent-top">
+                  <div className="intent-card-head">
                     <span className="intent-icon" aria-hidden="true">
                       {intent.icon}
                     </span>
-                    {intent.available ? (
-                      <span className="badge badge-ok">可用</span>
-                    ) : (
-                      <span className="badge badge-muted">即将支持</span>
-                    )}
+                    <h2>{intent.title}</h2>
+                    <p className="intent-question">{intent.question}</p>
                   </div>
-                  <h2>{intent.title}</h2>
-                  <p className="intent-question">{intent.question}</p>
-                  <p className="intent-example">{intent.example}</p>
-                  <div className="intent-tags">
-                    {intent.tags.map((tag) => (
-                      <span key={tag}>{tag}</span>
+                  <ul className="intent-points">
+                    {intent.points.map(([label, text]) => (
+                      <li key={label}>
+                        <b>{label}</b>：{text}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
+                  <p className="intent-note">{intent.note}</p>
                   <div className="intent-foot">
                     {intent.available ? (
                       <button
-                        className="intent-link"
+                        className="intent-cta"
                         type="button"
                         disabled={busy}
                         onClick={() => handleIntent(intent.id)}
@@ -210,9 +213,8 @@ export default function IntentPage() {
                         {busy ? "正在进入…" : intent.cta}
                       </button>
                     ) : (
-                      <span className="intent-link is-disabled">等待开放</span>
+                      <span className="intent-cta is-disabled">等待开放</span>
                     )}
-                    <span className="intent-foot-note">{intent.footNote}</span>
                   </div>
                 </article>
               ))}
@@ -224,13 +226,6 @@ export default function IntentPage() {
                 <span>{state.message}</span>
               </div>
             )}
-
-            <div className="intent-notice">
-              <span className="notice-icon">i</span>
-              <span>
-                当前已开放「比较 · 两组均值差异」与「关系 · 两变量相关」；比例与风险、质量会按任务卡逐步开放，不在 UI 里放假的入口。
-              </span>
-            </div>
 
             <div className="intent-helper">
               <span>

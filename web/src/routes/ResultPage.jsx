@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { fetchPanel, fetchResult } from "../api/client.js";
+import MissingResult from "../components/MissingResult.jsx";
+import MethodName from "../components/MethodName.jsx";
 import NullDistribution from "../components/NullDistribution.jsx";
+import ProportionResult from "../components/ProportionResult.jsx";
 import RelationResult from "../components/RelationResult.jsx";
 import Stepper from "../components/Stepper.jsx";
 import TopBar from "../components/TopBar.jsx";
@@ -334,7 +337,9 @@ function ExploreTab({ sessionId }) {
               onClick={() => setSelectedId(method.method_id)}
             >
               <div className="method-card-head">
-                <b>{method.label}</b>
+                <b>
+                  <MethodName code={method.method_id} label={method.label} />
+                </b>
                 {method.is_main && <span className="badge badge-ok">主方法</span>}
               </div>
               <p className="num">p = {formatP(method.p_value)}</p>
@@ -632,6 +637,12 @@ export default function ResultPage() {
   }
 
   const data = state.data;
+  if (data.card_id === "missing_profile" && data.run_status !== "blocked" && data.status !== "failed") {
+    return <MissingResult data={data} sessionId={sessionId} />;
+  }
+  if (data.card_id === "prop_one_group" && data.run_status !== "blocked" && data.status !== "failed") {
+    return <ProportionResult data={data} sessionId={sessionId} />;
+  }
   if (data.card_id === "corr_two_vars" && data.run_status !== "blocked" && data.status !== "failed") {
     return <RelationResult data={data} sessionId={sessionId} />;
   }

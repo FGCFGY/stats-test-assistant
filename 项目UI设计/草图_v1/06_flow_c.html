@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>草图 C · 四层解剖台</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #dde4ec;
+    --line-strong: #c6d0dc;
+    --primary: #123a5c;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --edge: #d7e0ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1440px;
+    min-height: 1000px;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 460px at 6% -10%, rgba(15, 118, 110, .08), transparent 62%),
+      radial-gradient(760px 420px at 96% 10%, rgba(29, 91, 138, .07), transparent 60%),
+      var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { padding: 0 72px 40px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0; border-bottom: 1px solid rgba(198, 208, 220, .7);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--primary); color: #fff; font-size: 14px; }
+  .topbar-right { display: flex; align-items: center; gap: 16px; color: var(--faint); font-size: 10px; }
+  .sketch-stamp { padding: 5px 9px; border: 1px dashed var(--line-strong); border-radius: 6px; background: rgba(255,255,255,.55); letter-spacing: .08em; }
+  .hero {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 50px;
+    align-items: center; padding: 36px 0 26px;
+  }
+  .kicker { color: var(--accent); font-size: 11px; letter-spacing: .16em; }
+  h1 { margin: 12px 0 12px; font-size: 44px; line-height: 1.16; letter-spacing: -.035em; }
+  .lede { margin: 0; max-width: 540px; color: var(--muted); font-size: 14px; line-height: 1.9; }
+  .upload-card {
+    padding: 24px; border: 1px solid rgba(255,255,255,.9); border-radius: 20px;
+    background: rgba(255,255,255,.76); box-shadow: 0 26px 60px rgba(16, 35, 59, .1);
+    backdrop-filter: blur(14px);
+  }
+  .upload-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .upload-card h2 { margin: 0; font-size: 16px; }
+  .upload-badge {
+    padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(15,118,110,.22);
+    background: var(--accent-soft); color: var(--accent); font-size: 9px; letter-spacing: .08em;
+  }
+  .dropzone {
+    display: grid; place-items: center; gap: 10px; height: 160px; padding: 20px;
+    border: 1px dashed rgba(15, 118, 110, .35); border-radius: 14px;
+    background: linear-gradient(145deg, rgba(231,244,241,.9), rgba(233,240,250,.75));
+    font-size: 13px; text-align: center;
+  }
+  .dropzone svg { color: var(--accent); }
+  .dropzone b { font-size: 14px; font-weight: 600; }
+  .dropzone span { color: var(--faint); font-size: 11px; }
+  .format-row { display: flex; gap: 7px; margin-top: 12px; }
+  .format-row span {
+    padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(198,208,220,.75);
+    background: rgba(255,255,255,.7); color: var(--muted); font-size: 9.5px;
+  }
+  .upload-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { flex: 1; display: grid; place-items: center; height: 40px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; color: var(--ink); font-size: 12px; }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: #fff; }
+  .upload-hint { margin: 10px 0 0; color: var(--faint); font-size: 10.5px; text-align: center; }
+  .upload-hint b { color: var(--accent); font-weight: 600; }
+
+  /* ---------- 四层解剖台 ---------- */
+  .stack-section { margin-top: 14px; }
+  .stack-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
+  .stack-head h2 { margin: 7px 0 4px; font-size: 24px; letter-spacing: -.02em; }
+  .stack-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .stack-legend { color: var(--faint); font-size: 10px; letter-spacing: .06em; text-align: right; line-height: 1.8; }
+
+  .stack-wrap { position: relative; padding-left: 74px; }
+  .stack-wrap::before {
+    content: ""; position: absolute; left: 29px; top: 48px; bottom: 37px; width: 1px;
+    background: linear-gradient(180deg, rgba(15,118,110,.55), rgba(15,118,110,.08));
+  }
+  .slab::before {
+    content: ""; position: absolute; left: -50px; top: 50%; width: 9px; height: 9px; margin-top: -5px;
+    border-radius: 50%; background: #fff; border: 2px solid rgba(15,118,110,.45);
+    box-shadow: 0 0 0 3px rgba(15,118,110,.07);
+  }
+  .slab::after {
+    content: attr(data-step); position: absolute; left: -58px; top: 50%; transform: translate(-100%, -50%);
+    font-family: Consolas, monospace; font-size: 9px; color: var(--faint);
+  }
+  .slab.is-active::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px rgba(15,118,110,.14); }
+  .slab.is-active::after { color: var(--accent); }
+
+  .slabs { display: flex; flex-direction: column; gap: 16px; }
+  .slab {
+    position: relative; display: grid; grid-template-columns: 54px 1fr auto; gap: 16px;
+    align-items: center; min-height: 74px; padding: 14px 20px;
+    border: 1px solid rgba(221,228,236,.95); border-radius: 12px;
+    background: rgba(255,255,255,.82);
+    box-shadow: 0 8px 0 var(--edge), 0 18px 30px rgba(16,35,59,.06);
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .slab:hover { transform: translateX(6px); border-color: rgba(15,118,110,.32); background: #fff; box-shadow: 0 8px 0 #cdd9e6, 0 22px 38px rgba(16,35,59,.1); }
+  .slab.is-active {
+    min-height: 96px; border-color: rgba(15,118,110,.4);
+    background: linear-gradient(140deg, rgba(231,244,241,.98), rgba(255,255,255,.94));
+    box-shadow: 0 8px 0 #bfd9d4, 0 24px 42px rgba(16,35,59,.1);
+  }
+  .slab-index {
+    width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+    background: rgba(15,118,110,.08); color: var(--accent);
+    font-family: Consolas, monospace; font-size: 11px; letter-spacing: .06em;
+  }
+  .slab.is-active .slab-index { background: var(--accent); color: #fff; }
+  .slab h3 { margin: 0 0 4px; font-size: 16px; }
+  .slab p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+  .slab-side { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+  .slab-tag { padding: 2px 8px; border-radius: 999px; background: rgba(16,35,59,.05); color: var(--faint); font-size: 9px; }
+  .slab.is-active .slab-tag { background: #fff; color: var(--accent); border: 1px solid rgba(15,118,110,.2); }
+  .seals { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+  .seal { padding: 3px 7px; border-radius: 999px; background: #fff; border: 1px solid rgba(15,118,110,.2); color: var(--ink); font-size: 9px; }
+  .stack-foot { margin: 16px 0 0; color: var(--faint); font-size: 11px; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">统</span>统计慢镜头</div>
+      <div class="topbar-right">
+        <span>从问题到结论 · 每一步都有依据</span>
+        <span class="sketch-stamp">SKETCH C · 四层解剖台</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="kicker">统计慢镜头 · 会讲解的统计检验助手</div>
+        <h1>把一次统计检验，<br>剖开给你看。</h1>
+        <p class="lede">结果、前提、口径、边界，像剖面一样层层展开。</p>
+      </div>
+      <div class="upload-card">
+        <div class="upload-head">
+          <h2>上传数据</h2>
+          <span class="upload-badge">CSV</span>
+        </div>
+        <div class="dropzone">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 16V5" />
+            <path d="M7.5 9.5L12 5l4.5 4.5" />
+            <path d="M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2" />
+          </svg>
+          <b>拖拽文件到这里，或点击选择</b>
+          <span>单表行级 · 20 MB 以内</span>
+        </div>
+        <div class="format-row"><span>CSV</span><span>单表行级</span><span>20 MB 以内</span></div>
+        <div class="upload-actions">
+          <span class="btn primary">选择文件</span>
+          <span class="btn">载入示例数据</span>
+        </div>
+        <p class="upload-hint">还没有数据？<b>载入示例数据</b>，先跟着走一遍。</p>
+      </div>
+    </section>
+
+    <section class="stack-section">
+      <div class="stack-head">
+        <div>
+          <div class="kicker">一条结论的四个剖面</div>
+          <h2>你看到的结论，下面压着三层工作</h2>
+          <p>从上往下看是一条结论，从下往上看是一次完整的检验。</p>
+        </div>
+        <div class="stack-legend">表面 · 结论<br>底层 · 数据</div>
+      </div>
+
+      <div class="stack-wrap">
+        <div class="slabs">
+          <article class="slab is-active" data-step="04">
+            <div class="slab-index">04</div>
+            <div>
+              <h3>结论：不只是一句“显著”</h3>
+              <p>效应量、置信区间、稳健性，一起决定这句话能说到哪。</p>
+            </div>
+            <div class="slab-side">
+              <span class="slab-tag">表面</span>
+              <div class="seals">
+                <span class="seal">前提已检查</span>
+                <span class="seal">证据可复现</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="slab" data-step="03">
+            <div class="slab-index">03</div>
+            <div>
+              <h3>方案：方法和前提</h3>
+              <p>在任务卡白名单里选方法，逐条检查前提，不满足就换方法或降级结论。</p>
+            </div>
+            <div class="slab-side"><span class="slab-tag">方法层</span></div>
+          </article>
+
+          <article class="slab" data-step="02">
+            <div class="slab-index">02</div>
+            <div>
+              <h3>口径：目标、类型、去重、哨兵</h3>
+              <p>口径一变，样本就变；样本变了，结论不能沿用。</p>
+            </div>
+            <div class="slab-side"><span class="slab-tag">数据层</span></div>
+          </article>
+
+          <article class="slab" data-step="01">
+            <div class="slab-index">01</div>
+            <div>
+              <h3>数据：一张表，行级观测</h3>
+              <p>单表 CSV，二分类目标；数据本身决定这次检验能问什么。</p>
+            </div>
+            <div class="slab-side"><span class="slab-tag">底层</span></div>
+          </article>
+        </div>
+      </div>
+
+      <p class="stack-foot">四层都过关，结论才站得住。</p>
+    </section>
+  </div>
+</body>
+</html>

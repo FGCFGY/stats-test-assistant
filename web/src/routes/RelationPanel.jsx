@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { Link } from "react-router-dom";
 
+import MethodName from "../components/MethodName.jsx";
+import RunProgress from "../components/RunProgress.jsx";
 import ScatterPlot from "../components/ScatterPlot.jsx";
 
 const METHOD_LABELS = {
@@ -34,6 +36,8 @@ export default function RelationPanel({
   onRun,
   prepareState,
   runState,
+  runMessage,
+  progressJob,
   acked,
   onAck,
   busy,
@@ -165,7 +169,9 @@ export default function RelationPanel({
                 disabled={busy}
                 onClick={() => onGenerate(id)}
               >
-                <b>{METHOD_LABELS[id]}</b>
+                <b>
+                  <MethodName code={id} label={METHOD_LABELS[id]} />
+                </b>
                 <span>{METHOD_NOTES[id]}</span>
                 {id === methodId && <i>当前方案</i>}
               </button>
@@ -251,10 +257,17 @@ export default function RelationPanel({
             </span>
           </div>
 
+          {runState === "loading" && (
+            <RunProgress
+              job={progressJob}
+              hint="进度按后端已完成的置换次数实时更新，计算完成前不展示中间数字。"
+            />
+          )}
+
           {runState === "error" && (
             <div className="load-status is-error" role="alert">
               <b>计算失败</b>
-              <span>请重试；若反复失败，请返回修改方案。</span>
+              <span>{runMessage || "请重试；若反复失败，请返回修改方案。"}</span>
             </div>
           )}
 

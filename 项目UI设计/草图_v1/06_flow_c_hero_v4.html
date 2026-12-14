@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>草图 C4 · 三栏紧凑上半部分</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #dde4ec;
+    --line-strong: #c6d0dc;
+    --primary: #123a5c;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --edge: #d7e0ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1440px;
+    min-height: 780px;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 460px at 6% -10%, rgba(15, 118, 110, .08), transparent 62%),
+      radial-gradient(760px 420px at 96% 10%, rgba(29, 91, 138, .07), transparent 60%),
+      var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { padding: 0 72px 34px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 0; border-bottom: 1px solid rgba(198, 208, 220, .7);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--primary); color: #fff; font-size: 14px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 10px; }
+  .track-badge {
+    padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(15,118,110,.2);
+    background: var(--accent-soft); color: var(--accent); font-size: 9.5px; letter-spacing: .06em;
+  }
+  .sketch-stamp { padding: 5px 9px; border: 1px dashed var(--line-strong); border-radius: 6px; background: rgba(255,255,255,.55); letter-spacing: .08em; }
+
+  .hero {
+    display: grid; grid-template-columns: 1fr 296px 500px; gap: 22px;
+    align-items: center; padding: 28px 0 20px;
+  }
+  .hero-copy { min-width: 0; }
+  .kicker { color: var(--accent); font-size: 10.5px; letter-spacing: .14em; }
+  h1 { margin: 12px 0 10px; font-size: 43px; line-height: 1.17; letter-spacing: -.035em; }
+  .lede { margin: 0; max-width: 460px; color: var(--muted); font-size: 13px; line-height: 1.85; }
+
+  .value-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+  .value-row span {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px;
+    border: 1px solid rgba(198,208,220,.75); border-radius: 999px;
+    background: rgba(255,255,255,.62); color: var(--ink); font-size: 10px;
+  }
+  .value-row span::before {
+    content: "✓"; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent); font-size: 8px; font-weight: 700;
+  }
+  .value-note { margin: 8px 0 0; color: var(--faint); font-size: 10px; }
+  .down-link {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 18px;
+    color: var(--accent); font-size: 10px; text-decoration: none;
+    border-bottom: 1px dashed rgba(15,118,110,.35); padding-bottom: 3px;
+  }
+
+  /* ---------- 中间：教学示例数据 ---------- */
+  .sample-panel {
+    padding: 18px 16px 14px;
+    border: 1px solid rgba(255,255,255,.92); border-radius: 18px;
+    background: rgba(255,255,255,.62); box-shadow: 0 18px 42px rgba(16,35,59,.07);
+    backdrop-filter: blur(12px);
+  }
+  .sample-panel h2 { margin: 7px 0 4px; font-size: 15px; letter-spacing: -.01em; }
+  .sample-panel p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+  .sample-list { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; }
+  .sample-item {
+    display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+    padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
+    background: rgba(255,255,255,.86); text-align: left; cursor: pointer;
+    transition: border-color .18s ease, background .18s ease;
+  }
+  .sample-item:hover { border-color: rgba(15,118,110,.38); background: #fff; }
+  .sample-item-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .sample-item-top b { font-size: 10.5px; font-weight: 600; }
+  .sample-item-top i { font-style: normal; color: var(--faint); font-size: 8.5px; font-family: Consolas, monospace; }
+  .sample-item-note { color: var(--faint); font-size: 9px; line-height: 1.5; }
+  .sample-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 11px; padding-top: 10px; border-top: 1px dashed rgba(198,208,220,.8);
+  }
+  .sample-foot span { color: var(--faint); font-size: 9px; }
+  .sample-foot a { color: var(--accent); font-size: 9.5px; text-decoration: none; }
+
+  /* ---------- 右侧：第 0 层 · 数据 ---------- */
+  .layer-wrap { position: relative; padding-bottom: 22px; }
+  .layer-wrap::before,
+  .layer-wrap::after {
+    content: ""; position: absolute; border: 1px solid rgba(198,208,220,.55);
+    border-radius: 20px; background: rgba(255,255,255,.48);
+  }
+  .layer-wrap::before { top: 9px; left: 6px; right: -6px; bottom: 13px; }
+  .layer-wrap::after { top: 18px; left: 12px; right: -12px; bottom: 4px; background: rgba(255,255,255,.3); }
+
+  .upload-card {
+    position: relative; z-index: 1; padding: 20px;
+    border: 1px solid rgba(255,255,255,.95); border-radius: 18px;
+    background: rgba(255,255,255,.86); box-shadow: 0 24px 54px rgba(16, 35, 59, .1);
+    backdrop-filter: blur(14px);
+  }
+  .layer-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .layer-tag { color: var(--accent); font-size: 9px; letter-spacing: .14em; }
+  .upload-card h2 { margin: 4px 0 0; font-size: 19px; letter-spacing: -.02em; }
+  .upload-badge {
+    padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(15,118,110,.22);
+    background: var(--accent-soft); color: var(--accent); font-size: 9px; letter-spacing: .08em;
+  }
+  .dropzone {
+    display: grid; place-items: center; gap: 8px; height: 150px; padding: 16px;
+    border: 1px dashed rgba(15, 118, 110, .35); border-radius: 14px;
+    background: linear-gradient(145deg, rgba(231,244,241,.9), rgba(233,240,250,.75));
+    font-size: 12.5px; text-align: center;
+  }
+  .dropzone svg { color: var(--accent); }
+  .dropzone b { font-size: 13.5px; font-weight: 600; }
+  .dropzone span { color: var(--faint); font-size: 10px; }
+  .upload-actions { margin-top: 13px; }
+  .btn {
+    width: 100%; display: grid; place-items: center; height: 40px; border-radius: 10px;
+    border: 1px solid var(--primary); background: var(--primary); color: #fff; font-size: 11.5px;
+  }
+  .upload-hint { margin: 9px 0 0; color: var(--faint); font-size: 9.5px; text-align: center; }
+  .upload-hint b { color: var(--accent); font-weight: 600; }
+
+  /* ---------- 剖面区 ---------- */
+  .stack-preview { margin-top: 10px; }
+  .stack-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
+  .stack-head h2 { margin: 6px 0 3px; font-size: 22px; letter-spacing: -.02em; }
+  .stack-head p { margin: 0; color: var(--muted); font-size: 11px; }
+  .stack-legend { color: var(--faint); font-size: 9px; letter-spacing: .06em; text-align: right; line-height: 1.8; }
+
+  .stack-wrap { position: relative; padding-left: 64px; }
+  .stack-wrap::before {
+    content: ""; position: absolute; left: 25px; top: 48px; bottom: 10px; width: 1px;
+    background: linear-gradient(180deg, rgba(15,118,110,.5), rgba(15,118,110,.06));
+  }
+  .slabs { display: flex; flex-direction: column; gap: 13px; }
+  .slab {
+    position: relative; display: grid; grid-template-columns: 46px 1fr auto; gap: 14px;
+    align-items: center; min-height: 82px; padding: 12px 18px;
+    border: 1px solid rgba(15,118,110,.4); border-radius: 12px;
+    background: linear-gradient(140deg, rgba(231,244,241,.98), rgba(255,255,255,.94));
+    box-shadow: 0 7px 0 #bfd9d4, 0 20px 36px rgba(16,35,59,.09);
+  }
+  .slab.secondary { border-color: var(--line); background: #fff; box-shadow: 0 7px 0 #e2e8ef, 0 16px 28px rgba(16,35,59,.05); }
+  .slab::before {
+    content: ""; position: absolute; left: -44px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+    border-radius: 50%; background: var(--accent); border: 2px solid var(--accent);
+    box-shadow: 0 0 0 4px rgba(15,118,110,.14);
+  }
+  .slab.secondary::before { background: #fff; border: 2px solid rgba(15,118,110,.35); box-shadow: none; }
+  .slab::after {
+    content: attr(data-step); position: absolute; left: -52px; top: 50%; transform: translate(-100%, -50%);
+    font-family: Consolas, monospace; font-size: 8.5px; color: var(--accent);
+  }
+  .slab.secondary::after { color: var(--faint); }
+  .slab-index {
+    width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--accent); color: #fff; font-family: Consolas, monospace; font-size: 10px; letter-spacing: .06em;
+  }
+  .slab.secondary .slab-index { background: rgba(15,118,110,.08); color: var(--accent); }
+  .slab h3 { margin: 0 0 3px; font-size: 15px; }
+  .slab p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.65; }
+  .slab-side { display: flex; align-items: center; gap: 6px; }
+  .slab-tag {
+    padding: 2px 7px; border-radius: 999px; background: #fff; color: var(--accent);
+    border: 1px solid rgba(15,118,110,.2); font-size: 8.5px;
+  }
+  .slab.secondary .slab-tag { color: var(--faint); border-color: var(--line); background: #f8fafc; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">统</span>统计慢镜头</div>
+      <div class="topbar-right">
+        <span class="track-badge">学习科研 · 参赛作品</span>
+        <span>会讲解的统计检验助手</span>
+        <span class="sketch-stamp">SKETCH C4 · 三栏紧凑</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="kicker">统计慢镜头 · 会讲解的统计检验助手</div>
+        <h1>把一次统计检验，<br>剖开给你看。</h1>
+        <p class="lede">结果、前提、口径、边界，像剖面一样层层展开。</p>
+
+        <div class="value-row">
+          <span>会讲解</span>
+          <span>查前提</span>
+          <span>可复现</span>
+        </div>
+        <p class="value-note">不是黑箱，也不是计算器。</p>
+
+        <a class="down-link" href="#stack">往下看：剖面 01–04 ↓</a>
+      </div>
+
+      <aside class="sample-panel">
+        <div class="kicker">教学示例数据</div>
+        <h2>不用准备文件，先走一遍</h2>
+        <p>挑一份示例，直接看完整流程与讲解。</p>
+
+        <div class="sample-list">
+          <button class="sample-item" type="button">
+            <span class="sample-item-top"><b>课程续报 · 模拟</b><i>6000 × 14</i></span>
+            <span class="sample-item-note">含缺失、离群与拒答码，演示口径敏感。</span>
+          </button>
+          <button class="sample-item" type="button">
+            <span class="sample-item-top"><b>相关方法 · 模拟</b><i>3000 × 8</i></span>
+            <span class="sample-item-note">三对变量，对应 Pearson / Spearman / 置换。</span>
+          </button>
+          <button class="sample-item" type="button">
+            <span class="sample-item-top"><b>信用评分样例</b><i>5000 × 11</i></span>
+            <span class="sample-item-note">历史实测样例，用来对照真实字段。</span>
+          </button>
+        </div>
+
+        <div class="sample-foot">
+          <span>三份数据都可直接分析</span>
+          <a href="#">上传自己的 CSV →</a>
+        </div>
+      </aside>
+
+      <div class="layer-wrap">
+        <div class="upload-card">
+          <div class="layer-head">
+            <div>
+              <div class="layer-tag">第 0 层</div>
+              <h2>数据</h2>
+            </div>
+            <span class="upload-badge">CSV</span>
+          </div>
+
+          <div class="dropzone">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V5" />
+              <path d="M7.5 9.5L12 5l4.5 4.5" />
+              <path d="M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2" />
+            </svg>
+            <b>拖拽 CSV，或点击选择</b>
+            <span>单表行级 · 20 MB 以内</span>
+          </div>
+
+          <div class="upload-actions">
+            <button class="btn" type="button">选择 CSV 文件</button>
+          </div>
+          <p class="upload-hint">没有数据？<b>从左侧挑一份示例</b>，先看一遍。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="stack-preview" id="stack">
+      <div class="stack-head">
+        <div>
+          <div class="kicker">剖面 01–04 · 一次检验</div>
+          <h2>你看到的结论，下面压着三层工作</h2>
+          <p>第 0 层是数据，下面四层是检验；从上往下看是一条结论，从下往上看是一次完整的检验。</p>
+        </div>
+        <div class="stack-legend">表面 · 结论<br>底层 · 数据</div>
+      </div>
+
+      <div class="stack-wrap">
+        <div class="slabs">
+          <article class="slab" data-step="04">
+            <div class="slab-index">04</div>
+            <div>
+              <h3>结论：不只是一句“显著”</h3>
+              <p>效应量、置信区间、稳健性，一起决定这句话能说到哪。</p>
+            </div>
+            <div class="slab-side"><span class="slab-tag">表面</span></div>
+          </article>
+
+          <article class="slab secondary" data-step="03">
+            <div class="slab-index">03</div>
+            <div>
+              <h3>方案：方法和前提</h3>
+              <p>在任务卡白名单里选方法，逐条检查前提，不满足就换方法或降级结论。</p>
+            </div>
+            <div class="slab-side"><span class="slab-tag">方法层</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

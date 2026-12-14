@@ -6,9 +6,14 @@ import {
   fetchPrepared,
   fetchVariables,
   prepareAnalysis,
-  runAnalysis,
+  runAnalysisWithProgress,
 } from "../api/client.js";
 import ASummaryCard from "../components/ASummaryCard.jsx";
+import useHoverTip from "../components/HoverTip.jsx";
+import MissingSetup from "../components/MissingSetup.jsx";
+import MethodName from "../components/MethodName.jsx";
+import RunProgress from "../components/RunProgress.jsx";
+import ProportionSetup from "../components/ProportionSetup.jsx";
 import Stepper from "../components/Stepper.jsx";
 import TopBar from "../components/TopBar.jsx";
 import { useSession } from "../state/SessionContext.jsx";
@@ -17,6 +22,22 @@ import RelationPanel from "./RelationPanel.jsx";
 const VERDICT_LABEL = { pass: "满足", warn: "警示", fail: "不满足", info: "参考" };
 const VERDICT_CLASS = { pass: "is-ok", warn: "is-warn", fail: "is-fail" };
 
+const AI_TIP_ON = (
+  <>
+    <h4 className="hover-tip-title">AI 选方法做什么</h4>
+    <p className="hover-tip-text">
+      AI 只在白名单内选方法与填参数；统计计算、前提检查与判定仍由确定性代码完成。默认关闭。
+    </p>
+  </>
+);
+
+const AI_TIP_OFF = (
+  <>
+    <h4 className="hover-tip-title">AI 选方法不可用</h4>
+    <p className="hover-tip-text">未配置模型 Key，只能用规则选方法。</p>
+  </>
+);
+
 function formatNumber(value, digits = 4) {
   if (value === null || value === undefined) return "—";
   const number = Number(value);
@@ -24,7 +45,7 @@ function formatNumber(value, digits = 4) {
   return String(Number(number.toPrecision(digits)));
 }
 
-function MethodCard({ prepared, acks, onAck, giveUp, onGiveUp, onStart, runState }) {
+function MethodCard({ prepared, acks, onAck, giveUp, onGiveUp, onStart, runState, runMessage, progressJob }) {
   const method = prepared.method;
   const facts = prepared.facts;
   const bootstrap = prepared.bootstrap;
@@ -50,14 +71,14 @@ function MethodCard({ prepared, acks, onAck, giveUp, onGiveUp, onStart, runState
 
       <div className="method-row">
         <span className="badge badge-ok">主方法</span>
-        <h3>{method.label}</h3>
+        <h3>
+          <MethodName code={method.method} label={method.label} />
+        </h3>
         <span className="mono">{method.method} · 两组均值差异</span>
         <span className="card-note">
           来源：{method.source === "agent1" ? "AI（agent1）" : method.source === "fallback" ? "规则回退" : "规则"}
         </span>
       </div>
-
-      <p className="why">理由：{method.why}</p>
 
       <div className="plan-grid">
         <div>
@@ -158,10 +179,11 @@ function MethodCard({ prepared, acks, onAck, giveUp, onGiveUp, onStart, runState
               : "勾选警示后可开始计算。"}
         </span>
       </div>
+      {runState === "loading" && <RunProgress job={progressJob} />}
       {runState === "error" && (
         <div className="load-status is-error" role="alert">
           <b>计算失败</b>
-          <span>请重试；若反复失败，请返回修改方案。</span>
+          <span>{runMessage || "请重试；若反复失败，请返回修改方案。"}</span>
         </div>
       )}
 
@@ -195,7 +217,28 @@ export default function VariablesPage() {
   const [acks, setAcks] = useState({});
   const [giveUp, setGiveUp] = useState(false);
   const [useLlm, setUseLlm] = useState(false);
+  const [runJob, setRunJob] = useState(null);
+  const aiTip = useHoverTip();
   const [runState, setRunState] = useState({ status: "idle", message: "" });
+  const [propColumn, setPropColumn] = useState("");
+  const [propEventLevel, setPropEventLevel] = useState("");
+  const [propPrepared, setPropPrepared] = useState(null);
+  const [propAcked, setPropAcked] = useState(false);
+  const [propPrepareState, setPropPrepareState] = useState({
+    status: "idle",
+    message: "",
+  });
+  const [propRunState, setPropRunState] = useState({ status: "idle", message: "" });
+  const [qualityColumns, setQualityColumns] = useState([]);
+  const [qualityPrepared, setQualityPrepared] = useState(null);
+  const [qualityPrepareState, setQualityPrepareState] = useState({
+    status: "idle",
+    message: "",
+  });
+  const [qualityRunState, setQualityRunState] = useState({
+    status: "idle",
+    message: "",
+  });
 
   useEffect(() => {
     if (!sessionId) return;
@@ -210,6 +253,20 @@ export default function VariablesPage() {
         if (data.intent === "relation") {
           setX(data.default_x);
           setY(data.default_y);
+        } else if (data.intent === "quality") {
+          setQualityColumns(data.default_columns ?? []);
+        } else if (data.intent === "risk") {
+          const defaultName = data.default_column;
+          const candidate = (data.binary_candidates ?? []).find(
+            (item) => item.name === defaultName,
+          );
+          setPropColumn(defaultName ?? "");
+          setPropEventLevel(
+            candidate?.default_event_level_index === null ||
+              candidate?.default_event_level_index === undefined
+              ? ""
+              : candidate.default_event_level_index,
+          );
         } else {
           setGroup(data.default_group);
           setVariable(data.default_variable);
@@ -227,6 +284,17 @@ export default function VariablesPage() {
           setRelationPrepared(data);
           setX(data.x);
           setY(data.y);
+          return;
+        }
+        if (data.card_id === "prop_one_group") {
+          setPropPrepared(data);
+          setPropColumn(data.column);
+          setPropEventLevel(data.event_level_index ?? "");
+          return;
+        }
+        if (data.card_id === "missing_profile") {
+          setQualityPrepared(data);
+          setQualityColumns(data.selected_columns ?? []);
           return;
         }
         setPrepared(data);
@@ -286,11 +354,17 @@ export default function VariablesPage() {
   async function handleRun() {
     if (!sessionId) return;
     setRunState({ status: "loading", message: "" });
+    setRunJob(null);
     try {
-      await runAnalysis(sessionId, {
-        user_choices: { ...acks, give_up_permutation: giveUp },
-        give_up_permutation: giveUp,
-      });
+      await runAnalysisWithProgress(
+        sessionId,
+        {
+          user_choices: { ...acks, give_up_permutation: giveUp },
+          give_up_permutation: giveUp,
+        },
+        setRunJob,
+      );
+      setRunJob(null);
       navigate("/result");
     } catch (err) {
       setRunState({ status: "error", message: err.message });
@@ -319,15 +393,136 @@ export default function VariablesPage() {
       const warningIds = (relationPrepared?.preconditions ?? [])
         .filter((item) => item.verdict === "warn")
         .map((item) => item.id);
-      await runAnalysis(sessionId, {
-        user_choices: {
-          warnings_acknowledged: Boolean(relationAcked),
-          acknowledged_warnings: relationAcked ? warningIds : [],
+      setRunJob(null);
+      await runAnalysisWithProgress(
+        sessionId,
+        {
+          user_choices: {
+            warnings_acknowledged: Boolean(relationAcked),
+            acknowledged_warnings: relationAcked ? warningIds : [],
+          },
         },
-      });
+        setRunJob,
+      );
+      setRunJob(null);
       navigate("/result");
     } catch (err) {
       setRunState({ status: "error", message: err.message });
+    }
+  }
+
+  function invalidateProp() {
+    setPropPrepared(null);
+    setPropAcked(false);
+    setPropPrepareState({ status: "idle", message: "" });
+    setPropRunState({ status: "idle", message: "" });
+  }
+
+  function handlePropColumn(value) {
+    const candidate = (options?.binary_candidates ?? []).find(
+      (item) => item.name === value,
+    );
+    setPropColumn(value);
+    setPropEventLevel(
+      candidate?.default_event_level_index === null ||
+        candidate?.default_event_level_index === undefined
+        ? ""
+        : candidate.default_event_level_index,
+    );
+    invalidateProp();
+  }
+
+  function handlePropEventLevel(value) {
+    setPropEventLevel(value === "" ? "" : Number(value));
+    invalidateProp();
+  }
+
+  async function handleGenerateProp() {
+    if (!sessionId) return;
+    setPropPrepareState({ status: "loading", message: "" });
+    try {
+      const data = await prepareAnalysis(sessionId, {
+        column: propColumn,
+        event_level_index: Number(propEventLevel),
+      });
+      setPropPrepared(data);
+      setPropAcked(false);
+      setPropPrepareState({ status: "done", message: "" });
+    } catch (err) {
+      setPropPrepareState({ status: "error", message: err.message });
+    }
+  }
+
+  async function handleRunProp() {
+    if (!sessionId) return;
+    setPropRunState({ status: "loading", message: "" });
+    try {
+      const warningIds = (propPrepared?.preconditions ?? [])
+        .filter((item) => item.verdict === "warn")
+        .map((item) => item.id);
+      setRunJob(null);
+      await runAnalysisWithProgress(
+        sessionId,
+        {
+          user_choices: {
+            warnings_acknowledged: Boolean(propAcked),
+            acknowledged_warnings: propAcked ? warningIds : [],
+          },
+        },
+        setRunJob,
+      );
+      setRunJob(null);
+      navigate("/result");
+    } catch (err) {
+      setPropRunState({ status: "error", message: err.message });
+    }
+  }
+
+  function invalidateQuality() {
+    setQualityPrepared(null);
+    setQualityPrepareState({ status: "idle", message: "" });
+    setQualityRunState({ status: "idle", message: "" });
+  }
+
+  function handleQualityToggle(name) {
+    setQualityColumns((current) =>
+      current.includes(name)
+        ? current.filter((item) => item !== name)
+        : [...current, name],
+    );
+    invalidateQuality();
+  }
+
+  function handleQualityToggleAll(selectAll) {
+    const names = (options?.quality_columns ?? []).map((item) => item.name);
+    setQualityColumns(selectAll ? names : []);
+    invalidateQuality();
+  }
+
+  async function handleGenerateMissing() {
+    if (!sessionId || qualityColumns.length === 0) return;
+    setQualityPrepareState({ status: "loading", message: "" });
+    try {
+      const data = await prepareAnalysis(sessionId, {
+        columns: qualityColumns,
+      });
+      setQualityPrepared(data);
+      setQualityPrepareState({ status: "done", message: "" });
+    } catch (err) {
+      setQualityPrepareState({ status: "error", message: err.message });
+    }
+  }
+
+  async function handleRunMissing() {
+    if (!sessionId) return;
+    setQualityRunState({ status: "loading", message: "" });
+    setRunJob(null);
+    try {
+      await runAnalysisWithProgress(sessionId, {}, setRunJob);
+      setRunJob(null);
+      navigate("/result");
+    } catch (err) {
+      setQualityRunState({ status: "error", message: err.message });
     }
   }
 
@@ -363,6 +558,95 @@ export default function VariablesPage() {
 
   const busy = prepareState.status === "loading";
   const blocked = prepared && prepared.block_reason;
+
+  if (options?.intent === "quality") {
+    return (
+      <>
+        <TopBar note="Step 03 · 变量与方案" />
+
+        <main className="container page">
+          <div className="split-layout">
+            <ASummaryCard context={context} />
+
+            <div className="split-main">
+              <div className="page-head">
+                <Link className="back-link" to="/intent">
+                  ← 返回意图
+                </Link>
+                <p className="kicker">STEP 03 · VARIABLES &amp; PLAN</p>
+                <h1>选择检查列</h1>
+                <p className="lede">
+                  默认全选所有列；可以取消不想看的列，至少保留 1 列。本卡只描述缺失，不做检验。
+                </p>
+                <Stepper active={2} />
+              </div>
+
+              <MissingSetup
+                candidates={options.quality_columns ?? []}
+                selected={qualityColumns}
+                onToggle={handleQualityToggle}
+                onToggleAll={handleQualityToggleAll}
+                prepared={qualityPrepared}
+                onGenerate={handleGenerateMissing}
+                onRun={handleRunMissing}
+                prepareState={qualityPrepareState}
+                runState={qualityRunState.status}
+                runMessage={qualityRunState.message}
+                progressJob={runJob}
+                busy={qualityPrepareState.status === "loading"}
+              />
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
+
+  if (options?.intent === "risk") {
+    return (
+      <>
+        <TopBar note="Step 03 · 变量与方案" />
+
+        <main className="container page">
+          <div className="split-layout">
+            <ASummaryCard context={context} />
+
+            <div className="split-main">
+              <div className="page-head">
+                <Link className="back-link" to="/intent">
+                  ← 返回意图
+                </Link>
+                <p className="kicker">STEP 03 · VARIABLES &amp; PLAN</p>
+                <h1>选择事件列与事件水平</h1>
+                <p className="lede">
+                  只列二分类列；事件水平决定比例方向，生成方案后确认前提与样本流。
+                </p>
+                <Stepper active={2} />
+              </div>
+
+              <ProportionSetup
+                candidates={options.binary_candidates ?? []}
+                column={propColumn}
+                eventLevel={propEventLevel}
+                onColumn={handlePropColumn}
+                onEventLevel={handlePropEventLevel}
+                prepared={propPrepared}
+                onGenerate={handleGenerateProp}
+                onRun={handleRunProp}
+                prepareState={propPrepareState}
+                runState={propRunState.status}
+                runMessage={propRunState.message}
+                progressJob={runJob}
+                acked={propAcked}
+                onAck={setPropAcked}
+                busy={propPrepareState.status === "loading"}
+              />
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
 
   if (options?.intent === "relation") {
     return (
@@ -405,6 +689,8 @@ export default function VariablesPage() {
                 onRun={handleRunRelation}
                 prepareState={prepareState}
                 runState={runState.status}
+                runMessage={runState.message}
+                progressJob={runJob}
                 acked={relationAcked}
                 onAck={setRelationAcked}
                 busy={busy}
@@ -502,25 +788,43 @@ export default function VariablesPage() {
                     </label>
                   </div>
 
-                  <div className="ai-option">
-                    <label className="ack">
-                      <input
-                        type="checkbox"
-                        checked={useLlm}
-                        disabled={llmConfigured === false}
-                        onChange={(event) => {
-                          setUseLlm(event.target.checked);
-                          invalidate();
-                        }}
-                      />
-                      使用 AI 选方法（agent1，可选）
-                    </label>
-                    <p className="hint">
-                      {llmConfigured === false
-                        ? "未配置模型 Key：只能用规则选方法。"
-                        : "AI 只在白名单内选方法与填参数，计算与判定仍由代码完成；默认关闭。"}
-                    </p>
+                  <div
+                    className={`ai-option${useLlm ? " is-on" : ""}`}
+                    onMouseEnter={(event) =>
+                      aiTip.start("ai-option", event.currentTarget, {
+                        content: llmConfigured === false ? AI_TIP_OFF : AI_TIP_ON,
+                        width: 330,
+                      })
+                    }
+                    onMouseLeave={aiTip.scheduleHide}
+                    onFocus={(event) =>
+                      aiTip.start("ai-option", event.currentTarget, {
+                        content: llmConfigured === false ? AI_TIP_OFF : AI_TIP_ON,
+                        width: 330,
+                      })
+                    }
+                    onBlur={aiTip.scheduleHide}
+                  >
+                    <div className="ai-option-text">
+                      <b>使用 AI 选方法</b>
+                      <span>可选 · agent1</span>
+                    </div>
+                    <button
+                      className={`ai-switch${useLlm ? " is-on" : ""}`}
+                      type="button"
+                      role="switch"
+                      aria-checked={useLlm}
+                      aria-label="使用 AI 选方法"
+                      disabled={llmConfigured === false}
+                      onClick={() => {
+                        setUseLlm((value) => !value);
+                        invalidate();
+                      }}
+                    >
+                      <i aria-hidden="true" />
+                    </button>
                   </div>
+                  {aiTip.card}
 
                   <div className="selection-actions">
                     <button
@@ -569,6 +873,8 @@ export default function VariablesPage() {
                 onGiveUp={setGiveUp}
                 onStart={handleRun}
                 runState={runState.status}
+                runMessage={runState.message}
+                progressJob={runJob}
               />
             )}
 

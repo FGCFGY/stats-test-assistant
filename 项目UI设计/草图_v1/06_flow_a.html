@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>草图 A · 剖面带</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --surface: #ffffff;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #dde4ec;
+    --line-strong: #c6d0dc;
+    --primary: #123a5c;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1440px;
+    min-height: 900px;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 460px at 6% -10%, rgba(15, 118, 110, .08), transparent 62%),
+      radial-gradient(760px 420px at 96% 12%, rgba(29, 91, 138, .07), transparent 60%),
+      var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { padding: 0 72px 54px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0; border-bottom: 1px solid rgba(198, 208, 220, .7);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--primary); color: #fff; font-size: 14px; letter-spacing: .02em;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 16px; color: var(--faint); font-size: 10px; }
+  .sketch-stamp {
+    padding: 5px 9px; border: 1px dashed var(--line-strong); border-radius: 6px;
+    background: rgba(255,255,255,.55); letter-spacing: .08em;
+  }
+  .hero {
+    display: grid; grid-template-columns: 1.15fr .85fr; gap: 54px;
+    align-items: center; padding: 42px 0 26px;
+  }
+  .kicker { color: var(--accent); font-size: 11px; letter-spacing: .16em; }
+  h1 { margin: 14px 0 14px; font-size: 46px; line-height: 1.16; letter-spacing: -.035em; }
+  .lede { margin: 0; max-width: 540px; color: var(--muted); font-size: 14px; line-height: 1.9; }
+  .upload-card {
+    padding: 22px; border: 1px solid rgba(255,255,255,.9); border-radius: 18px;
+    background: rgba(255,255,255,.72); box-shadow: 0 22px 54px rgba(16, 35, 59, .09);
+    backdrop-filter: blur(14px);
+  }
+  .upload-card h2 { margin: 0 0 14px; font-size: 14px; }
+  .dropzone {
+    display: grid; place-items: center; gap: 7px; height: 126px; padding: 16px;
+    border: 1px dashed rgba(15, 118, 110, .35); border-radius: 12px;
+    background: linear-gradient(145deg, rgba(231,244,241,.85), rgba(233,240,250,.7));
+    color: var(--ink); font-size: 12px; text-align: center;
+  }
+  .dropzone span { color: var(--faint); font-size: 10px; }
+  .upload-actions { display: flex; gap: 10px; margin-top: 14px; }
+  .btn {
+    flex: 1; display: grid; place-items: center; height: 36px; border-radius: 9px;
+    border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    font-size: 11px;
+  }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+  /* ---------- 剖面带 ---------- */
+  .profile { margin-top: 10px; }
+  .profile-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .profile-head h2 { margin: 8px 0 4px; font-size: 24px; letter-spacing: -.02em; }
+  .profile-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .profile-meta { color: var(--faint); font-size: 10px; letter-spacing: .08em; }
+
+  .band {
+    position: relative; display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 18px; margin-top: 34px;
+  }
+  .band-line {
+    position: absolute; left: 0; right: 0; top: -25px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(15,118,110,.5) 12%, rgba(15,118,110,.5) 88%, transparent);
+  }
+  .slice {
+    position: relative; padding: 22px 20px 18px; border: 1px solid rgba(221,228,236,.95);
+    border-radius: 14px; background: rgba(255,255,255,.7);
+    box-shadow: 0 10px 24px rgba(16,35,59,.04);
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .slice::before {
+    content: ""; position: absolute; top: -29px; left: 50%; width: 9px; height: 9px;
+    margin-left: -5px; border-radius: 50%; background: #fff;
+    border: 2px solid rgba(15,118,110,.55); box-shadow: 0 0 0 3px rgba(15,118,110,.08);
+  }
+  .slice:hover { transform: translateY(-6px); border-color: rgba(15,118,110,.35); background: #fff; box-shadow: 0 18px 34px rgba(16,35,59,.09); }
+  .slice.is-active { transform: translateY(-6px); border-color: rgba(15,118,110,.42); background: #fff; box-shadow: 0 20px 38px rgba(16,35,59,.1); }
+  .slice-top { display: flex; align-items: center; justify-content: space-between; }
+  .slice-index { font-family: Consolas, monospace; color: var(--accent); font-size: 10px; letter-spacing: .12em; }
+  .slice-tag { padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 9px; }
+  .slice h3 { margin: 14px 0 4px; font-size: 16px; }
+  .slice p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+  .strata { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+  .strata i { display: block; height: 4px; border-radius: 2px; }
+  .strata i:nth-child(1) { width: 88%; background: rgba(15,118,110,.28); }
+  .strata i:nth-child(2) { width: 68%; background: rgba(29,91,138,.2); }
+  .strata i:nth-child(3) { width: 46%; background: rgba(16,35,59,.12); }
+
+  .verdict-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 18px; }
+  .verdict {
+    grid-column: 4; position: relative; padding: 16px 18px;
+    border: 1px solid rgba(15,118,110,.35); border-radius: 12px;
+    background: linear-gradient(150deg, rgba(231,244,241,.95), rgba(255,255,255,.9));
+  }
+  .verdict::before {
+    content: ""; position: absolute; top: -18px; left: 50%; width: 1px; height: 18px;
+    background: rgba(15,118,110,.4);
+  }
+  .verdict-label { font-size: 10px; color: var(--accent); letter-spacing: .12em; }
+  .seals { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .seal { padding: 3px 8px; border-radius: 999px; background: #fff; border: 1px solid rgba(15,118,110,.22); color: var(--ink); font-size: 9.5px; }
+  .profile-foot { margin: 18px 0 0; color: var(--faint); font-size: 11px; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">统</span>统计慢镜头</div>
+      <div class="topbar-right">
+        <span>从问题到结论 · 每一步都有依据</span>
+        <span class="sketch-stamp">SKETCH A · 剖面带</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="kicker">统计慢镜头 · 会讲解的统计检验助手</div>
+        <h1>把一次统计检验，<br>剖开给你看。</h1>
+        <p class="lede">结果、前提、口径、边界，像剖面一样层层展开。</p>
+      </div>
+      <div class="upload-card">
+        <h2>上传数据</h2>
+        <div class="dropzone">拖拽文件到这里，或点击选择<span>CSV · 单表行级 · 20 MB 以内</span></div>
+        <div class="upload-actions">
+          <span class="btn primary">选择文件</span>
+          <span class="btn">载入示例数据</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="profile">
+      <div class="profile-head">
+        <div>
+          <div class="kicker">一次检验的剖面</div>
+          <h2>四个切片，一条贯穿线</h2>
+          <p>从上传到结论，每一层都留下依据。</p>
+        </div>
+        <div class="profile-meta">01 / 04 · 慢镜头</div>
+      </div>
+
+      <div class="band">
+        <div class="band-line"></div>
+
+        <article class="slice">
+          <div class="slice-top"><span class="slice-index">01</span><span class="slice-tag">数据进入</span></div>
+          <h3>上传一张表</h3>
+          <p>CSV 单表、行级观测。</p>
+          <div class="strata"><i></i><i></i><i></i></div>
+        </article>
+
+        <article class="slice">
+          <div class="slice-top"><span class="slice-index">02</span><span class="slice-tag">口径</span></div>
+          <h3>确认数据与口径</h3>
+          <p>目标、类型、去重、哨兵码。</p>
+          <div class="strata"><i></i><i></i><i></i></div>
+        </article>
+
+        <article class="slice">
+          <div class="slice-top"><span class="slice-index">03</span><span class="slice-tag">方法</span></div>
+          <h3>选意图与生成方案</h3>
+          <p>方法、前提、B 值与警示清单。</p>
+          <div class="strata"><i></i><i></i><i></i></div>
+        </article>
+
+        <article class="slice is-active">
+          <div class="slice-top"><span class="slice-index">04</span><span class="slice-tag">结论</span></div>
+          <h3>看结论与稳健性</h3>
+          <p>效应量、置信区间、翻转矩阵。</p>
+          <div class="strata"><i></i><i></i><i></i></div>
+        </article>
+      </div>
+
+      <div class="verdict-row">
+        <div class="verdict">
+          <div class="verdict-label">得到的不是一句“显著”</div>
+          <div class="seals">
+            <span class="seal">前提已检查</span>
+            <span class="seal">效应量 + 区间</span>
+            <span class="seal">证据可复现</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="profile-foot">把一次检验剖开，每一层都留下依据。</p>
+    </section>
+  </div>
+</body>
+</html>

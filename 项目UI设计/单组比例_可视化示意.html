@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>单组比例 · 估计卡可视化示意（讨论稿）</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --surface: rgba(255, 255, 255, .86);
+    --surface-2: #fbfcfe;
+    --ink: #10233b;
+    --muted: #5f7085;
+    --faint: #8a99ab;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --primary: #123a5c;
+    --primary-2: #1d5b8a;
+    --accent: #0f766e;
+    --accent-soft: #e7f4f1;
+    --ok: #15803d;
+    --ok-soft: #e9f6ee;
+    --warn: #b45309;
+    --warn-soft: #fdf3e3;
+    --danger: #b42318;
+    --danger-soft: #fdf0ef;
+    --radius: 18px;
+    --shadow: 0 18px 46px rgba(16, 35, 59, .08);
+    --shadow-soft: 0 10px 26px rgba(16, 35, 59, .05);
+    --font-ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    --font-num: "Cambria", "Times New Roman", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    background-color: #f4f8fb;
+    background-image:
+      radial-gradient(rgba(16, 35, 59, .045) 0.55px, transparent 0.55px),
+      radial-gradient(1100px 760px at 4% -10%, rgba(120, 219, 200, .30), transparent 62%),
+      radial-gradient(900px 680px at 98% 0%, rgba(126, 166, 236, .26), transparent 64%),
+      radial-gradient(900px 650px at 8% 102%, rgba(247, 201, 152, .20), transparent 66%),
+      linear-gradient(160deg, #f7fbfd 0%, #eef5f9 48%, #faf6f0 100%);
+    background-size: 18px 18px, auto, auto, auto, auto;
+    background-attachment: fixed;
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 28px 76px; }
+
+  .topbar {
+    border-bottom: 1px solid rgba(255, 255, 255, .6);
+    background: rgba(255, 255, 255, .6);
+    backdrop-filter: blur(16px) saturate(1.15);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    box-shadow: 0 1px 0 rgba(16, 35, 59, .03);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: 0 28px;
+    height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 27px; height: 27px; border-radius: 8px; display: grid; place-items: center;
+    color: #fff; background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    font-size: 11px; font-weight: 700; flex: none;
+  }
+  .brand span { font-size: 12px; font-weight: 650; white-space: nowrap; }
+  .top-note { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .draft-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn);
+    font-size: 11px; font-weight: 650; white-space: nowrap;
+  }
+  .draft-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .hero { padding: 34px 0 18px; }
+  .kicker {
+    margin: 0 0 10px; color: var(--accent); font-size: 11px; font-weight: 750;
+    letter-spacing: .14em; text-transform: uppercase;
+  }
+  h1 { margin: 0; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.14; letter-spacing: -.02em; }
+  .lede { max-width: 840px; margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+  .lede b { color: var(--ink); }
+
+  .notice {
+    display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px;
+    margin: 8px 0 18px;
+  }
+  .notice-box {
+    padding: 16px 18px; border-radius: 16px;
+    background: rgba(255, 255, 255, .72);
+    border: 1px solid rgba(255, 255, 255, .9);
+    box-shadow: var(--shadow-soft);
+    font-size: 12.5px; line-height: 1.75; color: var(--muted);
+  }
+  .notice-box b { color: var(--ink); }
+  .notice-box .tag {
+    display: inline-block; margin-right: 6px; padding: 2px 7px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 700;
+    vertical-align: 1px;
+  }
+  .compare-box {
+    padding: 16px 18px; border-radius: 16px;
+    background: linear-gradient(135deg, rgba(18, 58, 92, .06), rgba(15, 118, 110, .06));
+    border: 1px solid rgba(18, 58, 92, .10);
+    font-size: 12px; line-height: 1.7; color: var(--muted);
+  }
+  .compare-box h3 { margin: 0 0 8px; font-size: 12px; color: var(--ink); }
+  .compare-row { display: flex; gap: 8px; align-items: baseline; margin-top: 5px; }
+  .compare-row .k { flex: none; width: 70px; color: var(--ink); font-weight: 650; }
+  .compare-row .v { color: var(--muted); }
+
+  .card {
+    display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(270px, .78fr);
+    gap: 26px; margin-top: 18px; padding: 22px;
+    background: var(--surface);
+    border: 1px solid rgba(255, 255, 255, .92);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .chart-col { min-width: 0; }
+  .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .chart-index { color: var(--faint); font-family: var(--font-num); font-size: 12px; letter-spacing: .08em; }
+  .chart-title { margin: 2px 0 0; font-size: 18px; line-height: 1.35; letter-spacing: -.01em; }
+  .chart-sub { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+
+  .explain { border-left: 1px solid var(--line); padding-left: 22px; }
+  .explain h3 { margin: 0 0 9px; font-size: 13px; letter-spacing: .01em; }
+  .explain p { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.75; }
+  .explain ul { margin: 0 0 10px 16px; padding: 0; color: var(--muted); font-size: 12px; line-height: 1.72; }
+  .explain li { margin: 3px 0; }
+  .explain li b { color: var(--ink); }
+  .boundary {
+    margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+    background: var(--warn-soft); color: #7a4607;
+    font-size: 11.5px; line-height: 1.65;
+  }
+  .boundary b { color: #5f3706; }
+
+  .mono { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+
+  /* ---------- chart 1 / 6 ---------- */
+  .big-number { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 4px; }
+  .big-number strong { font-family: var(--font-num); font-size: 42px; line-height: 1; letter-spacing: -.02em; }
+  .big-number small { color: var(--muted); font-size: 11px; }
+
+  .interval-wrap { position: relative; height: 82px; margin: 6px 0 4px; }
+  .axis { position: absolute; left: 0; right: 0; top: 38px; height: 1px; background: var(--line-strong); }
+  .axis-tick { position: absolute; top: -4px; width: 1px; height: 9px; background: var(--line-strong); }
+  .axis-label { position: absolute; top: 22px; transform: translateX(-50%); color: var(--faint); font-size: 10px; white-space: nowrap; }
+  .ci-line {
+    position: absolute; top: 31px; height: 15px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), #2aa79b);
+    box-shadow: 0 3px 9px rgba(15, 118, 110, .22);
+    transition: left .25s ease, width .25s ease;
+  }
+  .ci-ghost {
+    position: absolute; top: 52px; height: 5px; border-radius: 999px;
+    background: #cbd5e1; transition: left .25s ease, width .25s ease;
+  }
+  .point {
+    position: absolute; top: 24px; width: 19px; height: 19px; border-radius: 50%;
+    background: var(--primary); border: 4px solid #fff;
+    box-shadow: 0 3px 10px rgba(16, 35, 59, .28);
+    transform: translateX(-50%); transition: left .25s ease;
+  }
+  .ci-caption {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px;
+    margin-top: 2px; color: var(--muted); font-size: 11.5px;
+  }
+  .ci-caption b { color: var(--ink); }
+  .ci-threshold {
+    position: absolute; top: 18px; height: 38px; width: 2px;
+    background: var(--warn); transform: translateX(-50%);
+    transition: left .2s ease;
+  }
+  .ci-threshold::before {
+    content: ""; position: absolute; top: -4px; left: -4px;
+    width: 10px; height: 10px; border-radius: 50%; background: var(--warn);
+    border: 2px solid #fff;
+  }
+  .toggle { display: inline-flex; padding: 3px; border-radius: 999px; background: #eef2f7; gap: 2px; }
+  .toggle button {
+    appearance: none; border: 0; cursor: pointer; padding: 6px 11px; border-radius: 999px;
+    background: transparent; color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 650;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .toggle button.active { background: #fff; color: var(--primary); box-shadow: 0 2px 7px rgba(16, 35, 59, .10); }
+  .legend-line { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 10.5px; }
+  .legend-line i { width: 18px; height: 4px; border-radius: 999px; background: #cbd5e1; display: inline-block; }
+  .legend-line.is-main i { background: var(--accent); height: 7px; }
+
+  /* ---------- chart 2 ---------- */
+  .stack-bar {
+    display: flex; height: 46px; margin: 20px 0 6px; overflow: hidden;
+    border-radius: 12px; border: 1px solid rgba(18, 58, 92, .08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
+  }
+  .stack-events {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: linear-gradient(135deg, var(--accent), #2aa79b); color: #fff;
+    font-size: 11px; font-weight: 650; white-space: nowrap;
+  }
+  .stack-nonevents {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: #e8eef5; color: #46607a; font-size: 11px; font-weight: 650; white-space: nowrap;
+  }
+  .stack-note { display: flex; justify-content: space-between; color: var(--faint); font-size: 10.5px; margin-top: 2px; }
+
+  .flow { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 7px; }
+  .flow li {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 12px; border-radius: 10px; background: var(--surface-2);
+    border: 1px solid var(--line); color: var(--muted); font-size: 11.5px;
+  }
+  .flow li b { color: var(--ink); font-family: var(--font-num); font-size: 13px; }
+  .flow li.emphasis { background: var(--accent-soft); border-color: rgba(15, 118, 110, .22); color: var(--accent); }
+  .flow li.emphasis b { color: var(--accent); }
+  .flow li .minus { color: var(--warn); font-family: var(--font-num); }
+
+  /* ---------- chart 3 ---------- */
+  .mini-method { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; margin: 14px 0; }
+  .mini-label { font-size: 11.5px; color: var(--ink); font-weight: 650; }
+  .mini-label small { display: block; margin-top: 2px; color: var(--faint); font-weight: 400; font-size: 10px; }
+  .mini-axis { position: relative; height: 36px; }
+  .mini-axis::before { content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 1px; background: var(--line-strong); }
+  .mini-axis .axis-tick { top: 14px; }
+  .mini-ci {
+    position: absolute; top: 12px; height: 13px; border-radius: 999px;
+    background: var(--accent); box-shadow: 0 2px 7px rgba(15, 118, 110, .18);
+  }
+  .mini-ci.cp { background: #7c99b3; }
+  .mini-value { margin-top: 5px; color: var(--muted); font-size: 10.5px; }
+  .axis-caption { display: flex; justify-content: space-between; color: var(--faint); font-size: 10px; margin-top: 2px; }
+  .mini-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10.5px; }
+  .mini-table th, .mini-table td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  .mini-table th:first-child, .mini-table td:first-child { text-align: left; }
+  .mini-table th { color: var(--muted); font-weight: 650; background: #f8fafc; }
+  .mini-table td { color: var(--muted); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .mini-table tr:last-child td { border-bottom: 0; }
+  .mini-table .highlight td { color: var(--ink); font-weight: 650; background: rgba(231, 244, 241, .5); }
+
+  /* ---------- chart 4 / 5 ---------- */
+  .svg-wrap { margin-top: 12px; }
+  .svg-wrap svg { width: 100%; height: auto; display: block; }
+  .controls {
+    display: grid; gap: 10px; margin-top: 12px; padding: 12px 14px;
+    border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+  }
+  .control-row { display: grid; grid-template-columns: 128px minmax(0, 1fr) 86px; gap: 10px; align-items: center; }
+  .control-row label { color: var(--muted); font-size: 11px; }
+  .control-row output { color: var(--ink); font-family: var(--font-num); font-size: 12px; text-align: right; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); height: 18px; }
+  .btn {
+    appearance: none; border: 1px solid rgba(15, 118, 110, .22); cursor: pointer;
+    padding: 7px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    font-family: inherit; font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+  .btn:hover { background: #d9efea; }
+  .stat-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .stat {
+    flex: 1 1 120px; padding: 9px 11px; border-radius: 11px;
+    background: #fff; border: 1px solid var(--line); color: var(--muted); font-size: 10.5px;
+  }
+  .stat b { display: block; margin-top: 2px; color: var(--ink); font-family: var(--font-num); font-size: 18px; }
+  .stat.is-ok b { color: var(--ok); }
+  .stat.is-bad b { color: var(--danger); }
+
+  .pill-note {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+    padding: 5px 9px; border-radius: 999px; background: #f1f5f9; color: var(--muted);
+    font-size: 10.5px;
+  }
+  .pill-note::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
+
+  .footer {
+    margin-top: 24px; padding: 20px 22px; border-radius: 16px;
+    background: rgba(255, 255, 255, .7); border: 1px solid rgba(255, 255, 255, .9);
+    box-shadow: var(--shadow-soft); color: var(--muted); font-size: 12px; line-height: 1.75;
+  }
+  .footer b { color: var(--ink); }
+  .footer .options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .footer .options span {
+    padding: 5px 9px; border-radius: 999px; background: #f1f5f9; color: #46607a; font-size: 10.5px;
+  }
+
+  @media (max-width: 920px) {
+    .notice { grid-template-columns: 1fr; }
+    .card { grid-template-columns: 1fr; }
+    .explain { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 18px; }
+    .top-note { display: none; }
+    .control-row { grid-template-columns: 92px minmax(0, 1fr) 74px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">统</div>
+      <span>统计检验助手 · 设计示意</span>
+    </div>
+    <div class="top-note">单组比例 · 估计卡 · 讨论稿</div>
+    <div class="draft-badge">示意数据，不是正式结果</div>
+  </div>
+</div>
+
+<main class="container">
+  <header class="hero">
+    <p class="kicker">Estimate Card · Proportion</p>
+    <h1>单组比例：估计卡的可视化可以长什么样</h1>
+    <p class="lede">
+      这张卡只回答一件事：<b>总体比例大概是多少，这个估计有多稳。</b>
+      它没有 H0，也没有 p 值，所以不画零分布图。下面每一张图都在回答“比例是多少 / 有多准 / 换方法会不会变 / 95% CI 到底什么意思”。
+      数据为示意：<b>n = 600，事件 = 120，p̂ = 20.0%</b>；正式结果由后端确定性代码计算。
+    </p>
+  </header>
+
+  <section class="notice">
+    <div class="notice-box">
+      <span class="tag">阅读顺序</span>
+      <b>01 + 02 是主结果</b>：先看估计和区间，再看这个比例从哪些行算出来。
+      <b>03 + 04 是可信支撑</b>：换一种区间方法会不会变，样本量再大区间会窄多少。
+      <b>05 是原理演示</b>：用模拟解释“95%”到底指什么，不进入正式证据。
+      <b>06 是可选讨论项</b>：业务阈值参考线，只阅读、不检验。
+    </div>
+    <div class="compare-box">
+      <h3>为什么没有零分布图</h3>
+      <div class="compare-row"><span class="k">检验卡</span><span class="v">H0 → 零分布 → p 值 → 拒绝域</span></div>
+      <div class="compare-row"><span class="k">估计卡</span><span class="v">无 H0 → p̂ + 95% CI → 精度 / 方法对比 / 覆盖</span></div>
+      <div class="compare-row"><span class="k">硬画零分布</span><span class="v">等于偷偷替用户设一个 H0，问题就变了</span></div>
+    </div>
+  </section>
+
+  <!-- 01 -->
+  <section class="card">
+    <div class="chart-col">
+      <div class="chart-head">
+        <div>
+          <div class="chart-index">01 / MAIN RESULT</div>
+          <h2 class="chart-title">区间条：点估计 + 95% CI</h2>
+          <p class="chart-sub">先看点和线：点告诉你样本比例，线告诉你估计的不确定性。</p>
+        </div>
+        <div class="toggle" id="c1-toggle">
+          <button type="button" class="active" data-method="wilson">Wilson</button>
+          <button type="button" data-method="cp">Clopper-Pearson</button>
+        </div>
+      </div>
+
+      <div class="big-number">
+        <strong id="c1-p">20.0%</strong>
+        <small>样本比例 p̂</small>
+      </div>
+
+      <div class="interval-wrap">
+        <div class="axis" id="c1-axis"></div>
+        <div class="ci-ghost" id="c1-ghost"></div>
+        <div class="ci-line" id="c1-ci"></div>
+        <div class="point" id="c1-point"></div>
+      </div>
+
+      <div class="ci-caption">
+        <span><b id="c1-method-label">Wilson</b> 95% CI</span>
+        <span class="mono" id="c1-interval">[16.99%, 23.39%]</span>
+        <span>宽度 <b class="mono" id="c1-width">6.39 pp</b></span>
+        <span class="legend-line is-main"><i></i>当前方法</span>
+        <span class="legend-line"><i></i>另一方法</span>
+      </div>
+      <span class="pill-note">n = 600 · 事件 = 120 · 非事件 = 480</span>
+    </div>
+
+    <aside class="explain">
+      <h3>这张图回答什么</h3>
+      <p>总体比例大概在什么范围？点估计是 20.0%，95% CI 是 [16.99%, 23.39%]。</p>
+      <h3>怎么看</h3>
+      <ul>
+        <li><b>点</b>：样本比例 <span class="mono">p̂ = x / n</span>。</li>
+        <li><b>粗线</b>：当前方法的 95% CI；线越短，估计越精确。</li>
+        <li><b>浅色线</b>：另一种方法，用来对照；切换上方按钮即可。</li>
+      </ul>
+      <div class="boundary">
+        <b>不要这样读：</b>“p 落在区间内的概率是 95%”。正确说法是：反复抽样、每次按同样方法构造区间，长期约 95% 的区间会覆盖真实 p。
+      </div>
+    </aside>
+  </section>
+
+  <!-- 02 -->
+  <section class="card">
+    <div class="chart-col">
+      <div class="chart-head">
+        <div>
+          <div class="chart-index">02 / MAIN RESULT</div>
+          <h2 class="chart-title">构成条 + 样本流：p̂ 从哪来</h2>
+          <p class="chart-sub">比例不是凭空出现的，先看分母是谁、被排除了多少行。</p>
+        </div>
+      </div>
+
+      <div class="stack-bar">
+        <div class="stack-events" style="width:20%">事件 120 · 20.0%</div>
+        <div class="stack-nonevents" style="width:80%">非事件 480 · 80.0%</div>
+      </div>
+      <div class="stack-note">
+        <span>分母 = 分析样本 600</span>
+        <span>缺失 / 哨兵不进入分母</span>
+      </div>
+
+      <ol class="flow">
+        <li><span>原始行</span><b>720</b></li>
+        <li><span>行级去重</span><b class="minus">−0</b></li>
+        <li><span>哨兵转 NaN</span><b class="minus">−20</b></li>
+        <li><span>选中列缺失排除</span><b class="minus">−100</b></li>
+        <li class="emphasis"><span>分析样本 n</span><b>600</b></li>
+      </ol>
+      <span class="pill-note">不做插补：插补二分类列会制造事件，直接改变比例口径。</span>
+    </div>
+
+    <aside class="explain">
+      <h3>这张图回答什么</h3>
+      <p>p̂ 的分子和分母分别是谁？样本流里少了哪些行，为什么少？</p>
+      <h3>怎么看</h3>
+      <ul>
+        <li><b>堆叠条</b>：事件 / 非事件的构成；它让读者看到比例背后的原始计数。</li>
+        <li><b>样本流</b>：总行数 → 去重 → 哨兵 → 缺失 → 分析样本。</li>
+        <li><b>缺失和哨兵</b>：只进口径块，不进入分母，也不插补。</li>
+      </ul>
+      <div class="boundary">
+        <b>边界：</b>complete-case 比例只代表“有观测的样本”。缺失机制未知时，不能直接把它外推到全体。
+      </div>
+    </aside>
+  </section>
+
+  <!-- 03 -->
+  <section class="card">
+    <div class="chart-col">
+      <div class="chart-head">
+        <div>
+          <div class="chart-index">03 / 可信支撑</div>
+          <h2 class="chart-title">方法对比：Wilson vs Clopper-Pearson</h2>
+          <p class="chart-sub">横轴放大到 15%–25%，看两种区间在本次样本上差多少。</p>
+        </div>
+      </div>
+
+      <div class="mini-method">
+        <div class="mini-label">Wilson<small>score 区间</small></div>
+        <div>
+          <div class="mini-axis">
+            <div class="mini-ci" style="left:19.95%; width:63.92%;"></div>
+            <span class="axis-tick" style="left:0%"></span>
+            <span class="axis-tick" style="left:25%"></span>
+            <span class="axis-tick" style="left:50%"></span>
+            <span class="axis-tick" style="left:75%"></span>
+            <span class="axis-tick" style="left:100%"></span>
+          </div>
+          <div class="axis-caption"><span>15%</span><span>17.5%</span><span>20%</span><span>22.5%</span><span>25%</span></div>
+          <div class="mini-value mono">[16.99%, 23.39%] · 宽度 6.39 pp</div>
+        </div>
+      </div>
+
+      <div class="mini-method">
+        <div class="mini-label">Clopper-Pearson<small>精确法</small></div>
+        <div>
+          <div class="mini-axis">
+            <div class="mini-ci cp" style="left:18.70%; width:65.58%;"></div>
+            <span class="axis-tick" style="left:0%"></span>
+            <span class="axis-tick" style="left:25%"></span>
+            <span class="axis-tick" style="left:50%"></span>
+            <span class="axis-tick" style="left:75%"></span>
+            <span class="axis-tick" style="left:100%"></span>
+          </div>
+          <div class="axis-caption"><span>15%</span><span>17.5%</span><span>20%</span><span>22.5%</span><span>25%</span></div>
+          <div class="mini-value mono">[16.87%, 23.43%] · 宽度 6.56 pp</div>
+        </div>
+      </div>
+
+      <table class="mini-table">
+        <thead>
+          <tr><th>场景</th><th>p̂</th><th>Wilson 宽度</th><th>CP 宽度</th><th>差值</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>n=30</td><td>50%</td><td>33.69 pp</td><td>37.41 pp</td><td>3.72 pp</td></tr>
+          <tr><td>n=100</td><td>50%</td><td>19.23 pp</td><td>20.34 pp</td><td>1.11 pp</td></tr>
+          <tr><td>n=1000</td><td>50%</td><td>6.19 pp</td><td>6.29 pp</td><td>0.10 pp</td></tr>
+          <tr class="highlight"><td>本次 n=600</td><td>20%</td><td>6.39 pp</td><td>6.56 pp</td><td>0.17 pp</td></tr>
+        </tbody>
+      </table>
+      <span class="pill-note">n 越大，两种方法越接近；n 小的时候，CP 更保守。</span>
+    </div>
+
+    <aside class="explain">
+      <h3>这张图回答什么</h3>
+      <p>换一种区间方法，结论会不会变？方法选择在小样本时有多重要？</p>
+      <h3>怎么看</h3>
+      <ul>
+        <li><b>两条线</b>估计的是同一个 p，只是区间构造不同。</li>
+        <li>大样本时两条线几乎重合；小样本时 CP 更宽、更保守。</li>
+        <li>这张图不是“两个检验”，也不产生 p 值。</li>
+      </ul>
+      <div class="boundary">
+        <b>边界：</b>方法对比只说明“区间稳不稳”，不能写成“Wilson 显著、CP 不显著”。估计卡没有显著性判定。
+      </div>
+    </aside>
+  </section>
+
+  <!-- 04 -->
+  <section class="card">
+    <div class="chart-col">
+      <div class="chart-head">
+        <div>
+          <div class="chart-index">04 / 可信支撑</div>
+          <h2 class="chart-title">精度曲线：n 与区间宽度</h2>
+          <p class="chart-sub">拖动滑轨，看“假设样本量变化”时 95% CI 半宽会怎么变。</p>
+        </div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="c4-svg" viewBox="0 0 640 300" role="img" aria-label="样本量与 95% 置信区间半宽的关系"></svg>
+      </div>
+
+      <div class="controls">
+        <div class="control-row">
+          <label for="c4-slider">假设样本量</label>
+          <input id="c4-slider" type="range" min="0" max="100" value="26" step="1">
+          <output id="c4-slider-value">n ≈ 60</output>
+        </div>
+        <div class="control-row">
+          <label>假设 p̂ 固定</label>
+          <span class="muted" style="font-size:11px">20.0% 不变，只看精度变化；不是重新分析，不改变正式结果。</span>
+          <output id="c4-hypo-width">半宽 ≈ 9.98 pp</output>
+        </div>
+      </div>
+      <span class="pill-note">n 翻 4 倍，半宽大约减半；但窄不等于无偏。</span>
+    </div>
+
+    <aside class="explain">
+      <h3>这张图回答什么</h3>
+      <p>样本量增加，区间会窄多少？为什么 n=60 的区间这么宽？</p>
+      <h3>怎么看</h3>
+      <ul>
+        <li><b>曲线</b>：在 p̂ 固定为 20% 的假设下，Wilson 95% CI 半宽随 n 的变化。</li>
+        <li><b>深色标记</b>：本次样本 n=600，半宽约 3.20 pp。</li>
+        <li><b>橙色标记</b>：你拖动的“假设 n”，只用于理解精度。</li>
+      </ul>
+      <div class="boundary">
+        <b>边界：</b>这是假设情景，不是重新抽样，也不是对总体做预测。区间窄只代表抽样精度高，不代表没有选择偏差。
+      </div>
+    </aside>
+  </section>
+
+  <!-- 05 -->
+  <section class="card">
+    <div class="chart-col">
+      <div class="chart-head">
+        <div>
+          <div class="chart-index">05 / 原理演示</div>
+          <h2 class="chart-title">覆盖模拟：95% CI 到底什么意思</h2>
+          <p class="chart-sub">每条横线是一次模拟抽样得到的 95% CI；看有多少条覆盖了真 p。</p>
+        </div>
+      </div>
+
+      <div class="controls" style="margin-top:0">
+        <div class="control-row">
+          <label for="c5-p">假设真 p</label>
+          <input id="c5-p" type="range" min="5" max="95" value="20" step="1">
+          <output id="c5-p-value">20%</output>
+        </div>
+        <div class="control-row">
+          <label for="c5-n">每次抽样 n</label>
+          <input id="c5-n" type="range" min="10" max="500" value="100" step="10">
+          <output id="c5-n-value">100</output>
+        </div>
+        <div class="control-row">
+          <label>重新抽样</label>
+          <span class="muted" style="font-size:11px">每次点击换一组随机样本；模拟 100 次。</span>
+          <button class="btn" id="c5-run" type="button">再来 100 次</button>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat is-ok">覆盖真 p<b id="c5-covered">95</b></div>
+        <div class="stat is-bad">未覆盖<b id="c5-missed">5</b></div>
+        <div class="stat">长期覆盖率<b id="c5-rate">95%</b></div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="c5-svg" viewBox="0 0 640 380" role="img" aria-label="100 次模拟抽样得到的置信区间覆盖情况"></svg>
+      </div>
+      <span class="pill-note">原理演示，不是本次数据结果，不进入证据包。</span>
+    </div>
+
+    <aside class="explain">
+      <h3>这张图回答什么</h3>
+      <p>“95% 置信区间”里的 95%，到底在数什么？</p>
+      <h3>怎么看</h3>
+      <ul>
+        <li>固定一个假设的真 p，重复抽样 100 次，每次算一个 95% CI。</li>
+        <li><b>绿色</b>：区间覆盖了真 p；<b>红色</b>：没有覆盖。</li>
+        <li>长期看，约 95% 的区间会覆盖真 p；单次不覆盖是正常的。</li>
+      </ul>
+      <div class="boundary">
+        <b>边界：</b>这是教学模拟，不是本次数据的置信区间，也不能用来推断当前样本的总体。它的作用只是解释“覆盖率”这个概念。
+      </div>
+    </aside>
+  </section>
+
+  <!-- 06 -->
+  <section class="card">
+    <div class="chart-col">
+      <div class="chart-head">
+        <div>
+          <div class="chart-index">06 / 可选讨论项</div>
+          <h2 class="chart-title">业务阈值参考线：只阅读，不检验</h2>
+          <p class="chart-sub">如果业务上关心某个阈值，可以把它画在区间条上；但它不是 H0。</p>
+        </div>
+      </div>
+
+      <div class="big-number">
+        <strong>20.0%</strong>
+        <small>样本比例 p̂</small>
+      </div>
+
+      <div class="interval-wrap">
+        <div class="axis" id="c6-axis"></div>
+        <div class="ci-line" id="c6-ci" style="left:16.99%; width:6.39%"></div>
+        <div class="point" style="left:20%"></div>
+        <div class="ci-threshold" id="c6-threshold-line" style="left:15%"></div>
+      </div>
+
+      <div class="controls" style="margin-top:6px">
+        <div class="control-row">
+          <label for="c6-threshold">业务阈值</label>
+          <input id="c6-threshold" type="range" min="5" max="35" value="15" step="1">
+          <output id="c6-threshold-value">15.0%</output>
+        </div>
+      </div>
+      <div class="ci-caption">
+        <span><b>95% CI</b> <span class="mono">[16.99%, 23.39%]</span></span>
+        <span id="c6-status">参考线 15.0% 在区间之外（低于下界）</span>
+      </div>
+      <span class="pill-note">参考线只用于阅读；本卡不做检验，不生成 p 值。</span>
+    </div>
+
+    <aside class="explain">
+      <h3>这张图回答什么</h3>
+      <p>业务阈值和当前估计是什么关系？它是落在区间里，还是落在区间外？</p>
+      <h3>怎么看</h3>
+      <ul>
+        <li>竖线是业务阈值，不是 H0；移动滑轨可以看不同阈值。</li>
+        <li>阈值在区间外，只说明“当前区间没有覆盖它”，不等于“显著”。</li>
+        <li>本卡没有检验，所以不能写“显著高于/低于阈值”。</li>
+      </ul>
+      <div class="boundary">
+        <b>风险：</b>参考线很容易被读成单样本检验。如果没有明确的业务阈值，建议默认不显示这张图。
+      </div>
+    </aside>
+  </section>
+
+  <section class="footer">
+    <b>讨论稿，不是最终 UI。</b> 数据为示意（n=600，事件=120，p̂=20.0%），所有区间数字用于讨论展示；正式结果由后端确定性函数计算。
+    <div class="options">
+      <span>主结果：01 + 02</span>
+      <span>可信支撑：03 + 04</span>
+      <span>原理演示：05（可选）</span>
+      <span>讨论项：06（可选）</span>
+      <span>范围未定，等你拍板</span>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const Z95 = 1.959963984540054;
+  const EX = {
+    n: 600,
+    x: 120,
+    p: 0.2,
+    wilson: [0.169947, 0.233870],
+    cp: [0.168702, 0.234283]
+  };
+
+  const fmtPct = (v, d = 2) => (v * 100).toFixed(d) + "%";
+  const fmtPp = (v, d = 2) => (v * 100).toFixed(d) + " pp";
+
+  function wilson(x, n, z = Z95) {
+    if (n <= 0) return [0, 1];
+    const p = x / n;
+    const denom = 1 + z * z / n;
+    const center = (p + z * z / (2 * n)) / denom;
+    const half = z / denom * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+    return [Math.max(0, center - half), Math.min(1, center + half)];
+  }
+
+  function wilsonHalf(p, n, z = Z95) {
+    const denom = 1 + z * z / n;
+    return z / denom * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  }
+
+  /* ---------- chart 1 ---------- */
+  const c1State = { method: "wilson" };
+
+  function c1Render() {
+    const isWilson = c1State.method === "wilson";
+    const main = isWilson ? EX.wilson : EX.cp;
+    const ghost = isWilson ? EX.cp : EX.wilson;
+    const ci = document.getElementById("c1-ci");
+    const gh = document.getElementById("c1-ghost");
+    const pt = document.getElementById("c1-point");
+
+    ci.style.left = (main[0] * 100) + "%";
+    ci.style.width = ((main[1] - main[0]) * 100) + "%";
+    gh.style.left = (ghost[0] * 100) + "%";
+    gh.style.width = ((ghost[1] - ghost[0]) * 100) + "%";
+    pt.style.left = (EX.p * 100) + "%";
+
+    document.getElementById("c1-method-label").textContent = isWilson ? "Wilson" : "Clopper-Pearson";
+    document.getElementById("c1-interval").textContent = "[" + fmtPct(main[0]) + ", " + fmtPct(main[1]) + "]";
+    document.getElementById("c1-width").textContent = fmtPp(main[1] - main[0]);
+
+    document.querySelectorAll("#c1-toggle button").forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.method === c1State.method);
+    });
+  }
+
+  function buildAxis(el, ticks) {
+    ticks.forEach(function (t) {
+      const tick = document.createElement("span");
+      tick.className = "axis-tick";
+      tick.style.left = t + "%";
+      el.appendChild(tick);
+
+      const label = document.createElement("span");
+      label.className = "axis-label";
+      label.style.left = t + "%";
+      label.textContent = t + "%";
+      el.appendChild(label);
+    });
+  }
+
+  buildAxis(document.getElementById("c1-axis"), [0, 25, 50, 75, 100]);
+  document.querySelectorAll("#c1-toggle button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      c1State.method = btn.dataset.method;
+      c1Render();
+    });
+  });
+  c1Render();
+
+  /* ---------- chart 4: precision curve ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+
+  function svgEl(tag, attrs, text) {
+    const el = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      el.setAttribute(k, attrs[k]);
+    });
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function buildPrecisionChart() {
+    const svg = document.getElementById("c4-svg");
+    const W = 640, H = 300, L = 58, R = 24, T = 24, B = 44;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const nMin = 10, nMax = 10000, yMax = 30;
+
+    const x = n => L + (Math.log10(n) - Math.log10(nMin)) / (Math.log10(nMax) - Math.log10(nMin)) * plotW;
+    const y = w => T + plotH - (w / yMax) * plotH;
+
+    svg.innerHTML = "";
+    svg._x = x;
+    svg._y = y;
+
+    for (let w = 0; w <= yMax; w += 5) {
+      svg.appendChild(svgEl("line", {
+        x1: L, y1: y(w), x2: W - R, y2: y(w),
+        stroke: w === 0 ? "#cbd5e1" : "#e2e8f0",
+        "stroke-width": 1
+      }));
+      svg.appendChild(svgEl("text", {
+        x: L - 10, y: y(w) + 4, "text-anchor": "end",
+        fill: "#5f7085", "font-size": 11
+      }, w + " pp"));
+    }
+
+    [10, 30, 100, 300, 1000, 3000, 10000].forEach(function (n) {
+      svg.appendChild(svgEl("line", {
+        x1: x(n), y1: T, x2: x(n), y2: T + plotH,
+        stroke: "#eef2f7", "stroke-width": 1
+      }));
+      svg.appendChild(svgEl("line", {
+        x1: x(n), y1: T + plotH, x2: x(n), y2: T + plotH + 5,
+        stroke: "#cbd5e1"
+      }));
+      svg.appendChild(svgEl("text", {
+        x: x(n), y: T + plotH + 20, "text-anchor": "middle",
+        fill: "#5f7085", "font-size": 11
+      }, n.toLocaleString("en-US")));
+    });
+
+    svg.appendChild(svgEl("text", {
+      x: L + plotW / 2, y: H - 6, "text-anchor": "middle",
+      fill: "#5f7085", "font-size": 11
+    }, "分析样本量 n（对数轴）"));
+
+    svg.appendChild(svgEl("text", {
+      x: 14, y: T + plotH / 2, "text-anchor": "middle",
+      fill: "#5f7085", "font-size": 11,
+      transform: "rotate(-90 14 " + (T + plotH / 2) + ")"
+    }, "95% CI 半宽"));
+
+    let d = "";
+    for (let i = 0; i <= 160; i++) {
+      const n = nMin * Math.pow(nMax / nMin, i / 160);
+      const w = wilsonHalf(0.2, n) * 100;
+      d += (i === 0 ? "M" : "L") + x(n).toFixed(2) + " " + y(w).toFixed(2);
+    }
+    svg.appendChild(svgEl("path", {
+      d: d, fill: "none", stroke: "#0f766e",
+      "stroke-width": 2.6, "stroke-linecap": "round"
+    }));
+
+    const currentN = EX.n;
+    const currentW = wilsonHalf(0.2, currentN) * 100;
+    svg.appendChild(svgEl("line", {
+      x1: x(currentN), y1: T, x2: x(currentN), y2: T + plotH,
+      stroke: "#123a5c", "stroke-dasharray": "4 4", opacity: 0.55
+    }));
+    svg.appendChild(svgEl("circle", {
+      cx: x(currentN), cy: y(currentW), r: 5.5,
+      fill: "#123a5c", stroke: "#fff", "stroke-width": 2
+    }));
+    svg.appendChild(svgEl("text", {
+      x: x(currentN) - 8, y: y(currentW) - 12, "text-anchor": "end",
+      fill: "#123a5c", "font-size": 11, "font-weight": 650
+    }, "当前 n=600 · 半宽 ≈ " + currentW.toFixed(2) + " pp"));
+
+    svg.appendChild(svgEl("line", {
+      id: "c4-hypo-line", x1: x(60), y1: T, x2: x(60), y2: T + plotH,
+      stroke: "#b45309", "stroke-dasharray": "3 3", opacity: 0.75
+    }));
+    svg.appendChild(svgEl("circle", {
+      id: "c4-hypo-dot", cx: x(60), cy: y(wilsonHalf(0.2, 60) * 100), r: 5,
+      fill: "#b45309", stroke: "#fff", "stroke-width": 2
+    }));
+    svg.appendChild(svgEl("text", {
+      id: "c4-hypo-label", x: x(60) + 8, y: y(wilsonHalf(0.2, 60) * 100) - 12,
+      fill: "#b45309", "font-size": 11, "font-weight": 650
+    }, "假设 n=60 · 半宽 ≈ " + (wilsonHalf(0.2, 60) * 100).toFixed(2) + " pp"));
+  }
+
+  function sliderToN(v) {
+    return 10 * Math.pow(1000, v / 100);
+  }
+
+  function updateHypo(v) {
+    const n = sliderToN(v);
+    const w = wilsonHalf(0.2, n) * 100;
+    const svg = document.getElementById("c4-svg");
+    const x = svg._x(n);
+    const y = svg._y(w);
+
+    const line = document.getElementById("c4-hypo-line");
+    line.setAttribute("x1", x);
+    line.setAttribute("x2", x);
+
+    const dot = document.getElementById("c4-hypo-dot");
+    dot.setAttribute("cx", x);
+    dot.setAttribute("cy", y);
+
+    const label = document.getElementById("c4-hypo-label");
+    label.setAttribute("x", x + 8);
+    label.setAttribute("y", y - 12);
+    label.textContent = "假设 n=" + Math.round(n).toLocaleString("en-US") + " · 半宽 ≈ " + w.toFixed(2) + " pp";
+
+    document.getElementById("c4-slider-value").textContent = "n ≈ " + Math.round(n).toLocaleString("en-US");
+    document.getElementById("c4-hypo-width").textContent = "半宽 ≈ " + w.toFixed(2) + " pp";
+  }
+
+  buildPrecisionChart();
+  const c4Slider = document.getElementById("c4-slider");
+  c4Slider.addEventListener("input", function () {
+    updateHypo(Number(c4Slider.value));
+  });
+  updateHypo(Number(c4Slider.value));
+
+  /* ---------- chart 5: coverage simulation ---------- */
+  const C5 = { p: 0.2, n: 100, seed: 20261202 };
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function sampleBinomial(n, p, rng) {
+    let x = 0;
+    for (let i = 0; i < n; i++) {
+      if (rng() < p) x++;
+    }
+    return x;
+  }
+
+  function drawCoverage() {
+    const svg = document.getElementById("c5-svg");
+    const W = 640, H = 380, L = 54, R = 24, T = 38, B = 46;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const x = v => L + v * plotW;
+
+    const rng = mulberry32(C5.seed);
+    const intervals = [];
+    for (let i = 0; i < 100; i++) {
+      const xCount = sampleBinomial(C5.n, C5.p, rng);
+      const ci = wilson(xCount, C5.n);
+      intervals.push({
+        lo: ci[0],
+        hi: ci[1],
+        cover: ci[0] <= C5.p + 1e-12 && C5.p <= ci[1] + 1e-12
+      });
+    }
+
+    const covered = intervals.filter(function (d) { return d.cover; }).length;
+    document.getElementById("c5-covered").textContent = String(covered);
+    document.getElementById("c5-missed").textContent = String(100 - covered);
+    document.getElementById("c5-rate").textContent = covered + "%";
+
+    svg.innerHTML = "";
+
+    svg.appendChild(svgEl("rect", {
+      x: L, y: T, width: plotW, height: plotH,
+      fill: "#fbfcfe", stroke: "#e2e8f0", rx: 6
+    }));
+
+    svg.appendChild(svgEl("line", {
+      x1: x(C5.p), y1: T, x2: x(C5.p), y2: T + plotH,
+      stroke: "#b45309", "stroke-dasharray": "5 4", "stroke-width": 1.5
+    }));
+    svg.appendChild(svgEl("text", {
+      x: x(C5.p) + 6, y: T - 12,
+      fill: "#b45309", "font-size": 11, "font-weight": 650
+    }, "真 p = " + fmtPct(C5.p, 1)));
+
+    const rowH = plotH / 100;
+    intervals.forEach(function (d, i) {
+      const yy = T + i * rowH + rowH / 2;
+      svg.appendChild(svgEl("line", {
+        x1: x(d.lo), y1: yy, x2: x(d.hi), y2: yy,
+        stroke: d.cover ? "#15803d" : "#b42318",
+        "stroke-width": 2,
+        opacity: d.cover ? 0.72 : 0.95,
+        "stroke-linecap": "round"
+      }));
+    });
+
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+      svg.appendChild(svgEl("line", {
+        x1: x(v), y1: T + plotH, x2: x(v), y2: T + plotH + 5,
+        stroke: "#cbd5e1"
+      }));
+      svg.appendChild(svgEl("text", {
+        x: x(v), y: T + plotH + 20, "text-anchor": "middle",
+        fill: "#5f7085", "font-size": 11
+      }, fmtPct(v, 0)));
+    });
+
+    svg.appendChild(svgEl("text", {
+      x: L + plotW / 2, y: H - 8, "text-anchor": "middle",
+      fill: "#5f7085", "font-size": 11
+    }, "比例 p 的 95% CI"));
+
+    svg.appendChild(svgEl("line", {
+      x1: L + 8, y1: T + 12, x2: L + 28, y2: T + 12,
+      stroke: "#15803d", "stroke-width": 2.5
+    }));
+    svg.appendChild(svgEl("text", {
+      x: L + 34, y: T + 16, fill: "#5f7085", "font-size": 11
+    }, "覆盖真 p"));
+
+    svg.appendChild(svgEl("line", {
+      x1: L + 120, y1: T + 12, x2: L + 140, y2: T + 12,
+      stroke: "#b42318", "stroke-width": 2.5
+    }));
+    svg.appendChild(svgEl("text", {
+      x: L + 146, y: T + 16, fill: "#5f7085", "font-size": 11
+    }, "未覆盖"));
+  }
+
+  const c5p = document.getElementById("c5-p");
+  const c5n = document.getElementById("c5-n");
+  c5p.addEventListener("input", function () {
+    C5.p = Number(c5p.value) / 100;
+    document.getElementById("c5-p-value").textContent = c5p.value + "%";
+    drawCoverage();
+  });
+  c5n.addEventListener("input", function () {
+    C5.n = Number(c5n.value);
+    document.getElementById("c5-n-value").textContent = c5n.value;
+    drawCoverage();
+  });
+  document.getElementById("c5-run").addEventListener("click", function () {
+    C5.seed = (C5.seed + 1) >>> 0;
+    drawCoverage();
+  });
+  drawCoverage();
+
+  /* ---------- chart 6: threshold line ---------- */
+  buildAxis(document.getElementById("c6-axis"), [0, 25, 50, 75, 100]);
+
+  const c6 = document.getElementById("c6-threshold");
+  const c6Line = document.getElementById("c6-threshold-line");
+  const c6Value = document.getElementById("c6-threshold-value");
+  const c6Status = document.getElementById("c6-status");
+
+  function renderThreshold() {
+    const t = Number(c6.value) / 100;
+    c6Line.style.left = (t * 100) + "%";
+    c6Value.textContent = (t * 100).toFixed(1) + "%";
+
+    const lo = EX.wilson[0];
+    const hi = EX.wilson[1];
+    let text;
+    if (t < lo) {
+      text = "参考线 " + (t * 100).toFixed(1) + "% 在区间之外（低于下界）";
+    } else if (t > hi) {
+      text = "参考线 " + (t * 100).toFixed(1) + "% 在区间之外（高于上界）";
+    } else {
+      text = "参考线 " + (t * 100).toFixed(1) + "% 在区间之内";
+    }
+    c6Status.textContent = text;
+  }
+
+  c6.addEventListener("input", renderThreshold);
+  renderThreshold();
+
+})();
+</script>
+
+</body>
+</html>

@@ -1,13 +1,124 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { applySettings, fetchPreview, fetchTargets, suggestTypes } from "../api/client.js";
+import useHoverTip from "../components/HoverTip.jsx";
 import Stepper from "../components/Stepper.jsx";
 import TopBar from "../components/TopBar.jsx";
 import TypeTable from "../components/TypeTable.jsx";
 import { useSession } from "../state/SessionContext.jsx";
 
 const NON_TARGET_TYPES = new Set(["id", "text", "datetime", "constant"]);
+
+const APPLY_STEPS = ["类型判定", "数据与口径", "目标与正类"];
+
+const PREVIEW_TIP = (
+  <>
+    <div className="hover-tip-kicker">讲解 · 数据预览</div>
+    <h4>先看原始表，再谈口径</h4>
+    <ul>
+      <li>
+        <b>只读预览</b>：不改数据，只看列名、取值和缺失长什么样。
+      </li>
+      <li>
+        <b>前 20 行</b>：够判断字段形态，不在这里做任何统计推断。
+      </li>
+      <li>
+        <b>口径在下方</b>：去重、哨兵码、类型都在下面的卡片里设置。
+      </li>
+    </ul>
+    <p className="hover-tip-foot">先看清原始数据，后面的口径才有依据。</p>
+  </>
+);
+
+const TARGET_TIP = (
+  <>
+    <div className="hover-tip-kicker">讲解 · 目标与正类</div>
+    <h4>目标与正类决定比较方向</h4>
+    <ul>
+      <li>
+        <b>目标列</b>：必须是二分类列，确认后才写入 A_i。
+      </li>
+      <li>
+        <b>正类换边</b>：均值差、比例差和结论方向都会跟着反过来。
+      </li>
+      <li>
+        <b>目标缺失</b>：缺失行会被排除，分析样本量随之变化。
+      </li>
+    </ul>
+    <p className="hover-tip-foot">方向定错，后面算得再准也没用。</p>
+  </>
+);
+
+const KAIDING_TIP = (
+  <>
+    <div className="hover-tip-kicker">讲解 · 数据口径</div>
+    <h4>口径决定这次到底在比较谁</h4>
+    <ul>
+      <li>
+        <b>目标与正类</b>：正类换边，均值差和结论方向就跟着反过来。
+      </li>
+      <li>
+        <b>去重与哨兵码</b>：样本一变，p 值和置信区间都不能沿用。
+      </li>
+      <li>
+        <b>类型判定</b>：连续还是分类，决定这次能用哪些检验。
+      </li>
+    </ul>
+    <p className="hover-tip-foot">口径不是准备工作，它本身就是结论的一部分。</p>
+  </>
+);
+
+const DEDUP_TIP = (
+  <>
+    <div className="hover-tip-kicker">讲解 · 行级去重</div>
+    <h4>重复行会改变样本</h4>
+    <ul>
+      <li>
+        <b>完全重复</b>：所有列取值都一样的行，可能是录入重复，也可能是真实记录。
+      </li>
+      <li>
+        <b>剔除</b>：认为重复行没有意义，样本量会变小。
+      </li>
+      <li>
+        <b>保留</b>：认为重复行代表多次观测，但独立性会被稀释。
+      </li>
+    </ul>
+    <p className="hover-tip-foot">去重按原始值判断，发生在哨兵码转换之前。</p>
+  </>
+);
+
+const DEDUP_DROP_TIP = (
+  <>
+    <h4 className="hover-tip-title">剔除重复行</h4>
+    <p className="hover-tip-text">您认为此数据集中的完全重复行是没有意义的。</p>
+  </>
+);
+
+const DEDUP_KEEP_TIP = (
+  <>
+    <h4 className="hover-tip-title">保留重复行</h4>
+    <p className="hover-tip-text">您认为此数据集中的完全重复行是有含义的。</p>
+  </>
+);
+
+const SENTINEL_TIP = (
+  <>
+    <h4 className="hover-tip-title">哨兵码是什么</h4>
+    <p className="hover-tip-text">
+      数据里用特殊数值表示缺失，例如 96、98、-1。开启后先把这些值当作缺失，再计算样本量与检验。
+    </p>
+  </>
+);
+
+const SENTINEL_GLOBAL_TIP = (
+  <>
+    <h4 className="hover-tip-title">全局哨兵码</h4>
+    <p className="hover-tip-text">
+      对整个数据集生效：所有列中等于这些数值的格子都会转为 NaN（缺失），不区分列。
+    </p>
+  </>
+);
 
 function formatCount(value) {
   return typeof value === "number" ? value.toLocaleString("zh-CN") : "—";
@@ -65,8 +176,11 @@ function Preview({ state, onRetry }) {
 export default function DataPage() {
   const navigate = useNavigate();
   const { sessionId, context, status, error, adopt, clear } = useSession();
+  const tip = useHoverTip();
+  const kaiCardRef = useRef(null);
 
   const [previewState, setPreviewState] = useState({ status: "idle", data: null, error: null });
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [targetsState, setTargetsState] = useState({ status: "idle", data: null, message: "" });
   const [target, setTarget] = useState("");
   const [positive, setPositive] = useState("");
@@ -74,7 +188,10 @@ export default function DataPage() {
   const [duplicateId, setDuplicateId] = useState("");
   const [sentinelEnabled, setSentinelEnabled] = useState(false);
   const [sentinelText, setSentinelText] = useState("96,98,-1,0");
-  const [sentinelOverridesText, setSentinelOverridesText] = useState("{}");
+  const [overrides, setOverrides] = useState({});
+  const [overrideDrafts, setOverrideDrafts] = useState({});
+  const [overrideError, setOverrideError] = useState("");
+  const [overrideOpen, setOverrideOpen] = useState(false);
   const [typeDraft, setTypeDraft] = useState({});
   const [suggestions, setSuggestions] = useState({});
   const [showAllTypes, setShowAllTypes] = useState(false);
@@ -93,11 +210,13 @@ export default function DataPage() {
     setSentinelText(
       settings.sentinel_codes.length ? settings.sentinel_codes.join(",") : "96,98,-1,0",
     );
-    setSentinelOverridesText(
-      Object.keys(settings.sentinel_overrides).length
-        ? JSON.stringify(settings.sentinel_overrides)
-        : "{}",
+    setOverrides(settings.sentinel_overrides ?? {});
+    setOverrideDrafts(
+      Object.fromEntries(
+        Object.entries(settings.sentinel_overrides ?? {}).map(([name, codes]) => [name, codes.join(",")]),
+      ),
     );
+    setOverrideError("");
     setTypeDraft(settings.type_overrides ?? {});
     setSuggestions({});
   }, [context]);
@@ -149,22 +268,44 @@ export default function DataPage() {
       .map((item) => item.trim())
       .filter(Boolean)
       .map(Number);
-    if (codes.length === 0 || codes.some((code) => Number.isNaN(code))) {
+    if (codes.some((code) => Number.isNaN(code))) {
       throw new Error("哨兵码必须是逗号分隔的整数，例如 96,98,-1,0。");
     }
-    let overrides;
-    try {
-      overrides = JSON.parse(sentinelOverridesText || "{}");
-    } catch {
-      throw new Error('列级覆盖必须是合法 JSON，例如 {"Income": [0]}。');
-    }
-    if (typeof overrides !== "object" || overrides === null || Array.isArray(overrides)) {
-      throw new Error("列级覆盖必须是 JSON 对象，例如 {\"Income\": [0]}。");
-    }
-    for (const [name, value] of Object.entries(overrides)) {
-      overrides[name] = Array.isArray(value) ? value : [value];
+    if (codes.length === 0 && Object.keys(overrides).length === 0) {
+      throw new Error("全局哨兵码为空：请填写整数，或先在列级覆盖里设置至少一列。");
     }
     return { codes, overrides };
+  }
+
+  function markDirty() {
+    setApplyState((previous) =>
+      previous.status === "idle" ? previous : { status: "idle", message: "" },
+    );
+  }
+
+  function applyOverride(name) {
+    markDirty();
+    const raw = (overrideDrafts[name] ?? "").trim();
+    if (!raw) {
+      setOverrides((previous) => {
+        const next = { ...previous };
+        delete next[name];
+        return next;
+      });
+      setOverrideError("");
+      return;
+    }
+    const codes = raw
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .map(Number);
+    if (codes.length === 0 || codes.some((code) => Number.isNaN(code))) {
+      setOverrideError(`${name}：请输入逗号分隔的整数，例如 96,-1。`);
+      return;
+    }
+    setOverrides((previous) => ({ ...previous, [name]: codes }));
+    setOverrideError("");
   }
 
   async function handleApply() {
@@ -191,8 +332,12 @@ export default function DataPage() {
     };
 
     setApplyState({ status: "loading", message: "正在应用数据口径…" });
+    const startedAt = Date.now();
     try {
       const result = await applySettings(sessionId, payload);
+      // 让三节点进度条至少走完一轮，再切到完成态
+      const rest = 1300 - (Date.now() - startedAt);
+      if (rest > 0) await new Promise((resolve) => window.setTimeout(resolve, rest));
       adopt({ session_id: sessionId, context: result.context });
       setApplyState({
         status: "done",
@@ -210,6 +355,7 @@ export default function DataPage() {
       const data = await suggestTypes(sessionId);
       setSuggestions(data.suggestions);
       setTypeDraft((draft) => ({ ...draft, ...data.suggestions }));
+      markDirty();
       setAiState({ status: "done", message: data.message });
     } catch (err) {
       setAiState({ status: "error", message: err.message });
@@ -316,74 +462,67 @@ export default function DataPage() {
       <main className="container page">
         <div className="page-head">
           <Link className="back-link" to="/">
-            ← 返回上传
+            ← 返回首页
           </Link>
           <p className="kicker">STEP 01 · DATA</p>
           <h1>数据与口径</h1>
-          <p className="lede">确认文件契约、目标、类型、去重与哨兵，生成这一份数据的 A。</p>
+          <p className="lede">确认目标、类型、去重与哨兵值，确定本次分析最基本的数据口径。</p>
           <Stepper active={0} />
         </div>
 
-        <section className="card">
-          <div className="card-head">
-            <h2>文件契约</h2>
-            <span className="badge badge-ok">A_i {context.dataset_instance_short}</span>
-          </div>
-          <dl className="facts">
+        <section className="card preview-card">
+          <div className="preview-head">
             <div>
-              <dt>文件</dt>
-              <dd>{context.file.name}</dd>
-            </div>
-            <div>
-              <dt>编码</dt>
-              <dd>{context.file.encoding ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>原始行数</dt>
-              <dd className="num">{formatCount(context.file.n_total_raw)}</dd>
-            </div>
-            <div>
-              <dt>列数</dt>
-              <dd className="num">{formatCount(context.file.n_columns)}</dd>
-            </div>
-            <div>
-              <dt>工作行数</dt>
-              <dd className="num">{formatCount(context.file.n_total)}</dd>
-            </div>
-            <div>
-              <dt>去重排除</dt>
-              <dd className="num">{formatCount(context.excluded_duplicates)}</dd>
-            </div>
-            <div>
-              <dt>目标列</dt>
-              <dd>
-                {context.target.column}（{context.target.positive_label} / {context.target.negative_label}）
-              </dd>
-            </div>
-            <div>
-              <dt>目标缺失</dt>
-              <dd className="num">{formatCount(context.target.n_missing)}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <details className="card preview-card">
-          <summary className="preview-summary">
-            <div>
-              <h2>数据预览</h2>
+              <h2>
+                <button
+                  className="card-title-tip"
+                  type="button"
+                  onMouseEnter={(event) =>
+                    tip.start("preview", event.currentTarget, {
+                      content: PREVIEW_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("preview", event.currentTarget, {
+                      content: PREVIEW_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onBlur={tip.scheduleHide}
+                >
+                  数据预览
+                </button>
+              </h2>
               <p className="preview-summary-sub">原始表只读；展开查看前 20 行。</p>
             </div>
-            <span className="preview-summary-right">
-              前 20 行 · 原始表
-              <svg className="preview-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </span>
-          </summary>
-          <div className="preview-body">
-            <Preview state={previewState} onRetry={reloadPreview} />
+            <span className="card-note">前 20 行 · 原始表</span>
           </div>
-        </details>
+
+          <button
+            className={`preview-toggle${previewOpen ? " is-open" : ""}`}
+            type="button"
+            aria-expanded={previewOpen}
+            aria-controls="preview-body"
+            onClick={() => setPreviewOpen((value) => !value)}
+          >
+            {previewOpen ? "收起原始数据预览" : "点击展开查看原始数据预览"}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+
+          {previewOpen && (
+            <div className="preview-body" id="preview-body">
+              <Preview state={previewState} onRetry={reloadPreview} />
+            </div>
+          )}
+        </section>
 
         <TypeTable
           columns={context.columns}
@@ -391,29 +530,91 @@ export default function DataPage() {
           suggestions={suggestions}
           showAll={showAllTypes}
           aiState={aiState}
-          onChange={(name, value) =>
-            setTypeDraft((draft) => ({ ...draft, [name]: value }))
-          }
+          onChange={(name, value) => {
+            markDirty();
+            setTypeDraft((draft) => ({ ...draft, [name]: value }));
+          }}
           onSuggest={handleSuggest}
           onToggleAll={() => setShowAllTypes((value) => !value)}
           sourceFor={sourceFor}
         />
 
         <div className="bottom-grid">
-          <section className="card">
+          <section className="card" ref={kaiCardRef}>
             <div className="card-head">
-              <h2>数据口径</h2>
+              <h2>
+                <button
+                  className="card-title-tip"
+                  type="button"
+                  onMouseEnter={(event) =>
+                    tip.start("kai", event.currentTarget, {
+                      content: KAIDING_TIP,
+                      delay: 600,
+                      progress: true,
+                      width: 380,
+                    })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("kai", event.currentTarget, {
+                      content: KAIDING_TIP,
+                      delay: 600,
+                      progress: true,
+                      width: 380,
+                    })
+                  }
+                  onBlur={tip.scheduleHide}
+                >
+                  数据口径
+                </button>
+              </h2>
               <span className="card-note">{dedupMode === "drop" ? "剔除重复" : "保留重复"}</span>
             </div>
 
-            <div className="field">
-              <span>行级去重</span>
-              <div className="segmented">
+            <div className="module-box">
+              <div className="module-head">
+                <button
+                  className="module-title-tip"
+                  type="button"
+                  onMouseEnter={(event) =>
+                    tip.start("dedup", kaiCardRef.current ?? event.currentTarget, {
+                      content: DEDUP_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("dedup", kaiCardRef.current ?? event.currentTarget, {
+                      content: DEDUP_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onBlur={tip.scheduleHide}
+                >
+                  行级去重
+                </button>
+              </div>
+              <div className="segmented segmented-wide">
                 <button
                   type="button"
                   className={dedupMode === "drop" ? "is-active" : ""}
                   aria-pressed={dedupMode === "drop"}
-                  onClick={() => setDedupMode("drop")}
+                  onClick={() => {
+                    markDirty();
+                    setDedupMode("drop");
+                  }}
+                  onMouseEnter={(event) =>
+                    tip.start("dedup-drop", event.currentTarget, { content: DEDUP_DROP_TIP })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("dedup-drop", event.currentTarget, { content: DEDUP_DROP_TIP })
+                  }
+                  onBlur={tip.scheduleHide}
                 >
                   剔除重复行
                 </button>
@@ -422,72 +623,234 @@ export default function DataPage() {
                   className={dedupMode === "keep" ? "is-active" : ""}
                   aria-pressed={dedupMode === "keep"}
                   onClick={() => {
+                    markDirty();
                     setDedupMode("keep");
                     setDuplicateId("");
                   }}
+                  onMouseEnter={(event) =>
+                    tip.start("dedup-keep", event.currentTarget, { content: DEDUP_KEEP_TIP })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("dedup-keep", event.currentTarget, { content: DEDUP_KEEP_TIP })
+                  }
+                  onBlur={tip.scheduleHide}
                 >
                   保留重复行
                 </button>
               </div>
+
+              <label className="field">
+                <span>判断重复的 ID 列</span>
+                <select
+                  value={duplicateId}
+                  disabled={dedupMode === "keep"}
+                  onChange={(event) => {
+                    markDirty();
+                    setDuplicateId(event.target.value);
+                  }}
+                >
+                  <option value="">无 ID 列（按全部列判断）</option>
+                  {context.columns.map((column) => (
+                    <option key={column.name} value={column.name}>
+                      {column.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint">{duplicateHint}</p>
             </div>
 
-            <label className="field">
-              <span>判断重复的 ID 列</span>
-              <select
-                value={duplicateId}
-                disabled={dedupMode === "keep"}
-                onChange={(event) => setDuplicateId(event.target.value)}
-              >
-                <option value="">无 ID 列（按全部列判断）</option>
-                {context.columns.map((column) => (
-                  <option key={column.name} value={column.name}>
-                    {column.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="hint">{duplicateHint}</p>
+            <div className="module-box">
+              <div className="module-head">
+                <button
+                  className="module-title-tip"
+                  type="button"
+                  onMouseEnter={(event) =>
+                    tip.start("sentinel", kaiCardRef.current ?? event.currentTarget, {
+                      content: SENTINEL_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("sentinel", kaiCardRef.current ?? event.currentTarget, {
+                      content: SENTINEL_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onBlur={tip.scheduleHide}
+                >
+                  启用哨兵码排除
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={sentinelEnabled}
+                  className={sentinelEnabled ? "toggle is-on" : "toggle"}
+                  onClick={() => {
+                    markDirty();
+                    setSentinelEnabled((value) => !value);
+                  }}
+                >
+                  <span />
+                </button>
+              </div>
 
-            <div className="divider" />
-
-            <div className="toggle-row">
-              <span>启用哨兵码排除</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={sentinelEnabled}
-                className={sentinelEnabled ? "toggle is-on" : "toggle"}
-                onClick={() => setSentinelEnabled((value) => !value)}
+              <label
+                className="field"
+                onMouseEnter={(event) =>
+                  tip.start("sentinel-global", event.currentTarget, {
+                    content: SENTINEL_GLOBAL_TIP,
+                  })
+                }
+                onMouseLeave={tip.scheduleHide}
               >
-                <span />
-              </button>
+                <span>全局哨兵码（逗号分隔）</span>
+                <input
+                  type="text"
+                  value={sentinelText}
+                  disabled={!sentinelEnabled}
+                  onChange={(event) => {
+                    markDirty();
+                    setSentinelText(event.target.value);
+                  }}
+                />
+              </label>
+
+              <div className="field">
+                <span>列级覆盖（只对指定列生效）</span>
+                <button
+                  className={`override-toggle${overrideOpen ? " is-open" : ""}`}
+                  type="button"
+                  aria-expanded={overrideOpen}
+                  disabled={!sentinelEnabled}
+                  onClick={() => {
+                    const next = !overrideOpen;
+                    setOverrideOpen(next);
+                    if (next) {
+                      setOverrideDrafts(
+                        Object.fromEntries(
+                          Object.entries(overrides).map(([name, codes]) => [name, codes.join(",")]),
+                        ),
+                      );
+                      setOverrideError("");
+                    }
+                  }}
+                >
+                  {Object.keys(overrides).length
+                    ? `设置列级覆盖 · 已设置 ${Object.keys(overrides).length} 列`
+                    : "设置列级覆盖（按列指定哨兵码）"}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+
+                {overrideOpen && (
+                  <div className="override-panel">
+                    <div className="override-row override-row-head">
+                      <span>列名</span>
+                      <span>该列的哨兵码（逗号分隔）</span>
+                      <span>操作</span>
+                    </div>
+                    <div className="override-scroll">
+                      {context.columns.map((column) => (
+                        <div
+                          className={`override-row${overrides[column.name] ? " is-set" : ""}`}
+                          key={column.name}
+                        >
+                          <span className="override-name" title={column.name}>
+                            {column.name}
+                            {overrides[column.name] ? <i>已设置</i> : null}
+                          </span>
+                          <input
+                            type="text"
+                            value={overrideDrafts[column.name] ?? ""}
+                            placeholder="例如 96,-1"
+                            onChange={(event) =>
+                              setOverrideDrafts((draft) => ({
+                                ...draft,
+                                [column.name]: event.target.value,
+                              }))
+                            }
+                          />
+                          <button
+                            className="override-apply"
+                            type="button"
+                            onClick={() => applyOverride(column.name)}
+                          >
+                            确定
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    {overrideError && <p className="override-error">{overrideError}</p>}
+                  </div>
+                )}
+              </div>
+              <p className="hint">默认关闭；只有确认这些码表示缺失时才开启。</p>
+
+              <div className="module-actions">
+                <button
+                  className="module-clear"
+                  type="button"
+                  disabled={!sentinelEnabled || !sentinelText.trim()}
+                  onClick={() => {
+                    markDirty();
+                    setSentinelText("");
+                  }}
+                >
+                  一键清空全局哨兵码
+                </button>
+                <button
+                  className="module-clear"
+                  type="button"
+                  disabled={!Object.keys(overrides).length}
+                  onClick={() => {
+                    markDirty();
+                    setOverrides({});
+                    setOverrideDrafts({});
+                    setOverrideError("");
+                  }}
+                >
+                  一键清空列级覆盖
+                </button>
+              </div>
             </div>
-
-            <label className="field">
-              <span>全局哨兵码（逗号分隔）</span>
-              <input
-                type="text"
-                value={sentinelText}
-                disabled={!sentinelEnabled}
-                onChange={(event) => setSentinelText(event.target.value)}
-              />
-            </label>
-
-            <label className="field">
-              <span>列级覆盖（JSON，可留空）</span>
-              <input
-                type="text"
-                value={sentinelOverridesText}
-                disabled={!sentinelEnabled}
-                onChange={(event) => setSentinelOverridesText(event.target.value)}
-              />
-            </label>
-            <p className="hint">默认关闭；只有确认这些码表示缺失时才开启。</p>
           </section>
 
           <section className="card">
             <div className="card-head">
-              <h2>目标与正类</h2>
+              <h2>
+                <button
+                  className="card-title-tip"
+                  type="button"
+                  onMouseEnter={(event) =>
+                    tip.start("target", event.currentTarget, {
+                      content: TARGET_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onMouseLeave={tip.scheduleHide}
+                  onFocus={(event) =>
+                    tip.start("target", event.currentTarget, {
+                      content: TARGET_TIP,
+                      delay: 400,
+                      progress: true,
+                      width: 360,
+                    })
+                  }
+                  onBlur={tip.scheduleHide}
+                >
+                  目标与正类
+                </button>
+              </h2>
               <span className="card-note">{context.target.confirmed ? "已确认" : "待确认"}</span>
             </div>
 
@@ -497,6 +860,7 @@ export default function DataPage() {
                 value={target}
                 disabled={busy}
                 onChange={(event) => {
+                  markDirty();
                   const next = event.target.value;
                   setTarget(next);
                   const candidate = candidates.find((item) => item.column === next);
@@ -523,7 +887,10 @@ export default function DataPage() {
               <select
                 value={positive}
                 disabled={busy || positiveOptions.length === 0}
-                onChange={(event) => setPositive(event.target.value)}
+                onChange={(event) => {
+                  markDirty();
+                  setPositive(event.target.value);
+                }}
               >
                 {positiveOptions.map((item, index) => (
                   <option key={`${String(item.value)}-${index}`} value={String(item.value ?? "")}>
@@ -585,19 +952,30 @@ export default function DataPage() {
           <button className="btn btn-primary" type="button" onClick={handleApply} disabled={busy || !target}>
             {busy ? "正在应用…" : "应用数据口径"}
           </button>
-          <span
-            className={
-              applyState.status === "done"
-                ? "status-line is-ok"
-                : applyState.status === "error"
-                  ? "status-line is-error"
-                  : "status-line"
-            }
-            role="status"
-            aria-live="polite"
+
+          <div
+            className={`apply-progress${busy ? " is-running" : ""}${
+              applyState.status === "done" ? " is-done" : ""
+            }`}
+            aria-hidden="true"
           >
-            {applyState.message || "确认后生成 A_i；A 一变，旧方案与结果会被清空。"}
-          </span>
+            {APPLY_STEPS.map((label, index) => (
+              <Fragment key={label}>
+                {index > 0 && (
+                  <i className="apply-link" style={{ "--d": `${0.16 + index * 0.3}s` }} />
+                )}
+                <span className="apply-step" style={{ "--d": `${0.3 + index * 0.3}s` }}>
+                  {label}
+                </span>
+              </Fragment>
+            ))}
+          </div>
+
+          {applyState.status === "error" && applyState.message && (
+            <span className="status-line is-error" role="alert">
+              {applyState.message}
+            </span>
+          )}
           <button
             className="btn btn-secondary"
             type="button"
@@ -607,10 +985,18 @@ export default function DataPage() {
           >
             下一步：选择意图
           </button>
-          <button className="btn btn-secondary" type="button" onClick={clear}>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => {
+              clear();
+              navigate("/");
+            }}
+          >
             重新上传
           </button>
         </div>
+        {tip.card}
       </main>
     </>
   );
