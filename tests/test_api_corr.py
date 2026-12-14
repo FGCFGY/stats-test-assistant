@@ -135,6 +135,7 @@ class ApiCorrTest(unittest.TestCase):
         self.assertIn("blocks", data)
         self.assertTrue(all(item["passed"] for item in data["invariants"]))
         self.assertTrue(data["evidence"]["available"])
+        self.assertTrue(data["history"]["saved"], data["history"]["error"])
 
         stored = self.client.get(f"/api/sessions/{session_id}/result").json()["data"]
         self.assertEqual(stored["status"], "verified")

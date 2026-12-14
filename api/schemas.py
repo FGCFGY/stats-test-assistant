@@ -26,12 +26,15 @@ class IntentPayload(BaseModel):
 
 
 class PreparePayload(BaseModel):
-    """方案入参：比较卡用 group + variable，关系卡用 x + y；未用到的字段留空。"""
+    """方案入参：比较卡用 group + variable，关系卡用 x + y，比例卡用 column + event_level_index。"""
 
     group: str | None = None
     variable: str | None = None
     x: str | None = None
     y: str | None = None
+    column: str | None = None
+    event_level_index: int | None = None
+    columns: list[str] | None = None
     method: str | None = None
     use_llm: bool = False
 
@@ -46,6 +49,13 @@ class PanelPayload(BaseModel):
     outlier: str | None = None
     x_outlier: str | None = None
     y_outlier: str | None = None
+    # 单组比例面板
+    mode: str | None = None
+    true_p: float | None = None
+    sim_n: int | None = None
+    seed: int | None = None
+    replicates: int | None = None
+    hypothetical_n: int | None = None
 
 
 class AlphaPayload(BaseModel):

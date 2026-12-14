@@ -318,7 +318,9 @@ def _build_template_explanation(
 
 
 def run_corr(
-    prepared: PreparedCorr, user_choices: dict | None = None
+    prepared: PreparedCorr,
+    user_choices: dict | None = None,
+    progress_callback=None,
 ) -> CorrRun:
     """执行相关检验，组装 6 个结果块、不变量与解释；置换失败时回退规则方法。"""
     if prepared.blocked or prepared.method is None:
@@ -331,7 +333,7 @@ def run_corr(
 
     if method_id == "permutation_corr":
         try:
-            test = _execute(prepared, method_id, alpha)
+            test = _execute(prepared, method_id, alpha, progress_callback)
         except Exception as exc:  # noqa: BLE001
             fallback = _fallback_selection(prepared, f"计算异常：{exc}")
             if fallback is None:
@@ -412,7 +414,7 @@ def run_corr(
     )
 
 
-def _execute(prepared: PreparedCorr, method_id: str, alpha: float) -> dict:
+def _execute(prepared: PreparedCorr, method_id: str, alpha: float, progress_callback=None) -> dict:
     """按方法执行；样本数组在 prepare 阶段已固定，保证图与数字同源。"""
     x_values, y_values = prepared.x_values, prepared.y_values
     if x_values is None or y_values is None:
@@ -426,6 +428,7 @@ def _execute(prepared: PreparedCorr, method_id: str, alpha: float) -> dict:
         y_values,
         B=int(prepared.method.params.get("B", 1000)),
         seed=int(prepared.method.params.get("seed", 42)),
+        progress_callback=progress_callback,
     )
 
 

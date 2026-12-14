@@ -51,15 +51,36 @@ class CardRegistryTest(unittest.TestCase):
         self.assertTrue(spec.preconditions)
 
     def test_list_and_filter_by_intent(self) -> None:
-        self.assertEqual(len(cards.list_cards()), 2)
+        self.assertEqual(len(cards.list_cards()), 3)
         self.assertEqual(len(cards.list_cards("compare")), 1)
         self.assertEqual(len(cards.list_cards("relation")), 1)
+        self.assertEqual(len(cards.list_cards("risk")), 1)
         counts = cards.intents_with_cards()
         self.assertEqual(
             set(counts), {"compare", "relation", "risk", "quality"}
         )
         self.assertEqual(counts["compare"], 1)
         self.assertEqual(counts["relation"], 1)
+        self.assertEqual(counts["risk"], 1)
+
+    def test_card_type_defaults_to_test(self) -> None:
+        self.assertEqual(cards.get_card("mean_diff_2group").card_type, "test")
+        self.assertEqual(cards.get_card("corr_two_vars").card_type, "test")
+
+    def test_prop_card_metadata(self) -> None:
+        from stat_agent.cards.prop_one_group import card as prop_card
+
+        spec = cards.get_card("prop_one_group")
+        self.assertEqual(spec.intent, "risk")
+        self.assertEqual(spec.card_type, "estimate")
+        self.assertEqual(spec.version, "v0.3")
+        self.assertEqual(prop_card.CARD_VERSION, spec.version)
+        self.assertEqual(set(spec.methods), {"wilson", "clopper_pearson"})
+        roles = {role.name: role for role in spec.input_roles}
+        self.assertEqual(set(roles), {"column"})
+        self.assertIn("binary", roles["column"].types)
+        self.assertTrue(spec.supports_panel)
+        self.assertEqual(spec.h0_for(None), spec.h0)
 
     def test_corr_card_metadata(self) -> None:
         from stat_agent.cards.corr_two_vars import card as corr_card

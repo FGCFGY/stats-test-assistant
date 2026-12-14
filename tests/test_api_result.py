@@ -91,6 +91,7 @@ class ApiResultTest(unittest.TestCase):
             data["evidence"]["files"], ["data_profile", "evidence", "report"]
         )
         self.assertIsNotNone(data["fragility"])
+        self.assertTrue(data["history"]["saved"], data["history"]["error"])
 
         stored = self.client.get(f"/api/sessions/{session_id}/result")
         self.assertEqual(stored.status_code, 200, stored.text)

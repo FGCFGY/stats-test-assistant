@@ -487,6 +487,7 @@ def permutation_corr(
     B: int = 1000,
     seed: int = 42,
     return_null: bool = False,
+    progress_callback: Callable[[str, int, int], None] | None = None,
 ) -> dict:
     """置换相关：H0 为两变量相互独立；统计量沿用 Pearson r，只给 p 不给 CI。"""
     a, b = pair_arrays(x, y)
@@ -504,6 +505,8 @@ def permutation_corr(
             null[index] = value
         if abs(value) >= abs(observed) - 1e-12:
             count += 1
+        if progress_callback is not None and ((index + 1) % 50 == 0 or index + 1 == B):
+            progress_callback("permutation", index + 1, B)
     result = {
         "method": "permutation_corr",
         "estimate": observed,
@@ -518,3 +521,59 @@ def permutation_corr(
     if null is not None:
         result["null_distribution"] = null
     return result
+
+
+# ---------------------------------------------------------------- 比例卡方法
+# 单组比例：Wilson 为正式区间，Clopper-Pearson 为精确对照区间。
+
+
+def _validate_proportion(x: int, n: int, alpha: float) -> tuple[int, int, float]:
+    """比例区间的共同前置检查；不合法时直接报错，由卡片层决定阻断/提示。"""
+    if not 0 < alpha < 1:
+        raise ValueError("alpha 必须在 0 与 1 之间")
+    if n <= 0:
+        raise ValueError("n 必须大于 0")
+    if x < 0 or x > n:
+        raise ValueError("x 必须在 0 与 n 之间")
+    if int(x) != x or int(n) != n:
+        raise ValueError("x 与 n 必须是整数")
+    return int(x), int(n), float(alpha)
+
+
+def wilson_ci(x: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
+    """Wilson score 置信区间；比例卡正式方法。"""
+    x, n, alpha = _validate_proportion(x, n, alpha)
+    z = float(sps.norm.ppf(1 - alpha / 2))
+    p_hat = x / n
+    denom = 1 + z * z / n
+    center = (p_hat + z * z / (2 * n)) / denom
+    half = z / denom * math.sqrt(p_hat * (1 - p_hat) / n + z * z / (4 * n * n))
+    low, high = center - half, center + half
+    # 消除浮点误差：x=0 时下界应精确为 0，x=n 时上界应精确为 1
+    if abs(low) < 1e-12:
+        low = 0.0
+    if abs(high - 1.0) < 1e-12:
+        high = 1.0
+    return max(0.0, low), min(1.0, high)
+
+
+def wilson_half_width(p_hat: float, n: int, alpha: float = 0.05) -> float:
+    """固定 p̂ 时 Wilson 区间的半宽；用于精度曲线，不做整数事件数近似。"""
+    if not 0 < alpha < 1:
+        raise ValueError("alpha 必须在 0 与 1 之间")
+    if n <= 0:
+        raise ValueError("n 必须大于 0")
+    if not 0.0 <= float(p_hat) <= 1.0:
+        raise ValueError("p_hat 必须在 0 与 1 之间")
+    z = float(sps.norm.ppf(1 - alpha / 2))
+    p = float(p_hat)
+    denom = 1 + z * z / n
+    return z / denom * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+
+
+def clopper_pearson_ci(x: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
+    """Clopper-Pearson 精确置信区间；比例卡对照方法。"""
+    x, n, alpha = _validate_proportion(x, n, alpha)
+    low = 0.0 if x == 0 else float(sps.beta.ppf(alpha / 2, x, n - x + 1))
+    high = 1.0 if x == n else float(sps.beta.ppf(1 - alpha / 2, x + 1, n - x))
+    return max(0.0, low), min(1.0, high)

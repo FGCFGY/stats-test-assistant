@@ -23,6 +23,8 @@ from .envelope import (
 from .routes_analysis import router as analysis_router
 from .routes_data import router as data_router
 from .routes_datasets import router as datasets_router
+from .routes_history import router as history_router
+from .routes_jobs import router as jobs_router
 from .routes_result import router as result_router
 from .routes_session import router as session_router
 from .session import PROJECT_ROOT
@@ -46,6 +48,8 @@ app.include_router(datasets_router)
 app.include_router(data_router)
 app.include_router(analysis_router)
 app.include_router(result_router)
+app.include_router(jobs_router)
+app.include_router(history_router)
 
 
 @app.get("/api/health")

@@ -7,6 +7,7 @@ from .base import CardSpec
 
 REGISTRY: dict[str, CardSpec] = {}
 INTENTS = ("compare", "relation", "risk", "quality")
+CARD_TYPES = ("test", "estimate", "check")
 
 
 def register_card(spec: CardSpec) -> CardSpec:
@@ -15,6 +16,8 @@ def register_card(spec: CardSpec) -> CardSpec:
         raise ValueError(f"任务卡已注册：{spec.card_id}")
     if spec.intent not in INTENTS:
         raise ValueError(f"未知意图：{spec.intent}")
+    if spec.card_type not in CARD_TYPES:
+        raise ValueError(f"未知卡型：{spec.card_type}")
     if not spec.methods:
         raise ValueError(f"任务卡没有方法白名单：{spec.card_id}")
     REGISTRY[spec.card_id] = spec

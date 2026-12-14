@@ -67,6 +67,11 @@ class Session:
     evidence_error: str = ""
     prepared_corr: Any = None
     corr_run: Any = None
+    prepared_prop: Any = None
+    prop_run: Any = None
+    prop_panel: Any = None
+    prepared_missing: Any = None
+    missing_run: Any = None
 
     def reset_downstream(self) -> None:
         """A 变更后调用：旧方案、结果、面板与证据全部失效。"""
@@ -78,6 +83,11 @@ class Session:
         self.evidence_error = ""
         self.prepared_corr = None
         self.corr_run = None
+        self.prepared_prop = None
+        self.prop_run = None
+        self.prop_panel = None
+        self.prepared_missing = None
+        self.missing_run = None
 
 
 _SESSIONS: dict[str, Session] = {}

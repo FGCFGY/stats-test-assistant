@@ -51,11 +51,14 @@ class ApiAnalysisTest(unittest.TestCase):
             json={"group": group, "variable": variable, "use_llm": use_llm},
         )
 
-    def test_intent_only_compare(self) -> None:
+    def test_all_four_intents_supported(self) -> None:
         session_id = self._demo()["session_id"]
-        self.assertEqual(self._intent(session_id).status_code, 200)
-        self.assertEqual(self._intent(session_id, "relation").status_code, 200)
-        unsupported = self._intent(session_id, "quality")
+        for intent in ("compare", "relation", "risk", "quality"):
+            with self.subTest(intent=intent):
+                self.assertEqual(
+                    self._intent(session_id, intent).status_code, 200
+                )
+        unsupported = self._intent(session_id, "unknown")
         self.assertEqual(unsupported.status_code, 400)
         self.assertEqual(unsupported.json()["error"]["code"], "INTENT_UNSUPPORTED")
 

@@ -33,6 +33,8 @@ class CardSpec:
     preconditions: tuple[str, ...]
     boundary_refs: tuple[str, ...]
     supports_panel: bool = False
+    # 卡型：test（检验卡）/ estimate（估计卡）/ check（检查卡）
+    card_type: str = "test"
     # 不同方法对应不同原假设时用（如相关卡：Pearson ρ=0 / Spearman ρ_s=0 / 置换 独立）
     h0_by_method: tuple[tuple[str, str], ...] = ()
 
