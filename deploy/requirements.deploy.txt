@@ -1,0 +1,10 @@
+# 部署锁定版本：与本机 2026-12-19 验证环境一致
+# 若某个版本在 Linux / Python 3.14 上装不上，安装脚本会回退到 requirements.txt + requirements-api.txt
+pandas==3.0.6
+numpy==2.5.4
+scipy==1.18.1
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+httpx==0.29.0
+python-multipart==0.0.34

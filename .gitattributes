@@ -1,0 +1,3 @@
+*.sh text eol=lf
+deploy/nginx_stats_agent.conf text eol=lf
+deploy/stats-agent.service text eol=lf

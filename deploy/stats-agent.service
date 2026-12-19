@@ -1,0 +1,21 @@
+[Unit]
+Description=Stats Agent (FastAPI + React)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=statsagent
+Group=statsagent
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=/etc/stats-agent.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=__PYTHON_BIN__ -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
