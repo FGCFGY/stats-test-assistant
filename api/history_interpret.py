@@ -194,6 +194,16 @@ def build_facts(record: dict) -> list[dict]:
     return builder(record) if builder else []
 
 
+def _same_dataset(records: list[dict]) -> bool:
+    """同一 A_i 才允许一起解读；旧记录回退到文件指纹。"""
+    datasets = [record.get("dataset") or {} for record in records]
+    instance_ids = [str(item.get("instance_id") or "") for item in datasets]
+    if any(instance_ids):
+        return all(instance_ids) and len(set(instance_ids)) == 1
+    fingerprints = {str(item.get("fingerprint") or "") for item in datasets}
+    return len(fingerprints) <= 1
+
+
 def select_records(store: HistoryStore, record_ids: list[str]) -> list[dict]:
     """校验并返回完整记录：1–5 条、存在、verified、同一数据集。"""
     ids: list[str] = []
@@ -227,11 +237,10 @@ def select_records(store: HistoryStore, record_ids: list[str]) -> list[dict]:
             )
         records.append(record)
 
-    fingerprints = {record.get("dataset", {}).get("fingerprint") for record in records}
-    if len(fingerprints) > 1:
+    if not _same_dataset(records):
         raise ApiError(
             "HISTORY_DATASET_MISMATCH",
-            "只能选择同一数据集的记录。",
+            "只能选择同一数据实例（同一 A 口径）的记录。",
             400,
         )
     return records

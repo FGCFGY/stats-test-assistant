@@ -50,10 +50,14 @@ def _raise(exc: HistoryStoreError) -> None:
 def list_history(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    grouped: bool = Query(default=False),
 ) -> dict:
-    """按时间倒序返回历史索引；不返回完整结果块。"""
+    """按时间倒序返回历史索引；grouped=true 时按数据实例 A_i 分组。"""
     try:
-        return ok(_store().list(limit=limit, offset=offset))
+        store = _store()
+        if grouped:
+            return ok(store.grouped(limit=limit, offset=offset))
+        return ok(store.list(limit=limit, offset=offset))
     except HistoryStoreError as exc:
         _raise(exc)
 

@@ -18,6 +18,7 @@ export default function useHoverTip() {
   const anchorRef = useRef(null);
   const anchorElRef = useRef(null);
   const widthRef = useRef(300);
+  const placementRef = useRef("above");
   const pinnedRef = useRef(false);
   const showTimer = useRef(null);
   const hideTimer = useRef(null);
@@ -57,9 +58,14 @@ export default function useHoverTip() {
     if (!element || !card) return;
     const rect = element.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
     const half = widthRef.current / 2;
     const left = Math.max(12 + half, Math.min(rect.left + rect.width / 2, vw - 12 - half));
-    const top = Math.max(8, rect.top - 12 - card.offsetHeight);
+    const desired =
+      placementRef.current === "below"
+        ? rect.bottom + 12
+        : rect.top - 12 - card.offsetHeight;
+    const top = Math.max(8, Math.min(desired, vh - card.offsetHeight - 8));
     setState((previous) =>
       previous.visible
         ? { ...previous, style: { ...previous.style, left: `${left}px`, top: `${top}px` } }
@@ -73,15 +79,22 @@ export default function useHoverTip() {
       clearTimers();
       pinnedRef.current = false;
       anchorElRef.current = element;
-      const { content = null, delay = 180, progress = false, width = 300 } = options;
+      const {
+        content = null,
+        delay = 180,
+        progress = false,
+        width = 300,
+        placement = "above",
+      } = options;
       widthRef.current = width;
+      placementRef.current = placement;
 
       showTimer.current = window.setTimeout(() => {
         const rect = element.getBoundingClientRect();
         const vw = document.documentElement.clientWidth;
         const half = width / 2;
         const left = Math.max(12 + half, Math.min(rect.left + rect.width / 2, vw - 12 - half));
-        anchorRef.current = { left, top: rect.top };
+        anchorRef.current = { left, top: rect.top, bottom: rect.bottom };
 
         setState({
           key,
@@ -93,7 +106,9 @@ export default function useHoverTip() {
           width,
           style: {
             left: `${left}px`,
-            top: `${Math.max(8, rect.top - 40)}px`,
+            top: `${
+              placement === "below" ? rect.bottom + 12 : Math.max(8, rect.top - 40)
+            }px`,
             width: `${width}px`,
             transform: "translateX(-50%)",
             visibility: "hidden",
@@ -117,7 +132,12 @@ export default function useHoverTip() {
     const element = cardRef.current;
     const anchor = anchorRef.current;
     if (!element || !anchor) return;
-    const top = Math.max(8, anchor.top - 12 - element.offsetHeight);
+    const vh = document.documentElement.clientHeight;
+    const desired =
+      placementRef.current === "below"
+        ? anchor.bottom + 12
+        : anchor.top - 12 - element.offsetHeight;
+    const top = Math.max(8, Math.min(desired, vh - element.offsetHeight - 8));
     setState((previous) =>
       previous.visible
         ? { ...previous, placed: true, style: { ...previous.style, top: `${top}px`, visibility: "visible" } }

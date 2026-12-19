@@ -105,6 +105,8 @@ def index_item(record: dict) -> dict:
             "id": (record.get("dataset") or {}).get("id"),
             "label": (record.get("dataset") or {}).get("label", ""),
             "fingerprint": (record.get("dataset") or {}).get("fingerprint", ""),
+            "instance_id": (record.get("dataset") or {}).get("instance_id"),
+            "a_summary": (record.get("dataset") or {}).get("a_summary"),
         },
         "card_id": record["card_id"],
         "card_version": record["card_version"],
@@ -116,6 +118,18 @@ def index_item(record: dict) -> dict:
         "has_panel": bool(record.get("panel_snapshot")),
         "evidence_available": bool((record.get("evidence") or {}).get("available")),
     }
+
+
+def _normalize_page(limit: int, offset: int) -> tuple[int, int]:
+    try:
+        safe_limit = int(limit)
+        safe_offset = int(offset)
+    except (TypeError, ValueError) as exc:
+        raise HistoryStoreError(
+            "HISTORY_INVALID_PAGE",
+            "limit 和 offset 必须是整数。",
+        ) from exc
+    return max(1, min(safe_limit, MAX_LIMIT)), max(0, safe_offset)
 
 
 class HistoryStore:
@@ -175,20 +189,61 @@ class HistoryStore:
 
     def list(self, limit: int = DEFAULT_LIMIT, offset: int = 0) -> dict:
         items = self._read_index()
-        try:
-            safe_limit = int(limit)
-            safe_offset = int(offset)
-        except (TypeError, ValueError) as exc:
-            raise HistoryStoreError(
-                "HISTORY_INVALID_PAGE",
-                "limit 和 offset 必须是整数。",
-            ) from exc
-        safe_limit = max(1, min(safe_limit, MAX_LIMIT))
-        safe_offset = max(0, safe_offset)
+        safe_limit, safe_offset = _normalize_page(limit, offset)
         window = items[safe_offset : safe_offset + safe_limit]
         return {
             "items": window,
             "total": len(items),
+            "limit": safe_limit,
+            "offset": safe_offset,
+        }
+
+    def grouped(self, limit: int = DEFAULT_LIMIT, offset: int = 0) -> dict:
+        """按数据实例 A_i 分组；无 instance_id 的旧记录按文件指纹归入 legacy 组。"""
+        items = sorted(
+            self._read_index(),
+            key=lambda item: (
+                str(item.get("created_at", "")),
+                str(item.get("record_id", "")),
+            ),
+            reverse=True,
+        )
+        safe_limit, safe_offset = _normalize_page(limit, offset)
+        groups: dict[str, dict] = {}
+        order: list[str] = []
+        for item in items:
+            dataset = item.get("dataset") or {}
+            instance_id = dataset.get("instance_id")
+            if instance_id:
+                group_id = f"ins:{instance_id}"
+            else:
+                group_id = f"legacy:{dataset.get('fingerprint') or ''}"
+            group = groups.get(group_id)
+            if group is None:
+                group = {
+                    "group_id": group_id,
+                    "legacy": not bool(instance_id),
+                    "dataset": {
+                        "id": dataset.get("id"),
+                        "label": dataset.get("label", ""),
+                        "fingerprint": dataset.get("fingerprint", ""),
+                        "instance_id": instance_id,
+                        "a_summary": dataset.get("a_summary"),
+                    },
+                    "count": 0,
+                    "latest_at": item.get("created_at"),
+                    "records": [],
+                }
+                groups[group_id] = group
+                order.append(group_id)
+            group["records"].append(item)
+            group["count"] += 1
+        all_groups = [groups[group_id] for group_id in order]
+        window = all_groups[safe_offset : safe_offset + safe_limit]
+        return {
+            "groups": window,
+            "total_groups": len(all_groups),
+            "total_records": len(items),
             "limit": safe_limit,
             "offset": safe_offset,
         }

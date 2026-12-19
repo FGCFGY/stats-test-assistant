@@ -59,6 +59,15 @@ def _record(record_id: str, fingerprint: str = "fp-1", **overrides) -> dict:
     return payload
 
 
+def _dataset(instance_id: str | None = None, fingerprint: str = "fp-1") -> dict:
+    return {
+        "id": None,
+        "label": "renewal_demo_6000.csv",
+        "fingerprint": fingerprint,
+        "instance_id": instance_id,
+    }
+
+
 class ApiHistoryInterpretTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -121,6 +130,38 @@ class ApiHistoryInterpretTest(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"]["code"], "HISTORY_DATASET_MISMATCH")
+
+    def test_same_fingerprint_different_instance_mismatch(self) -> None:
+        self._save("20261209_120000_aaaaaaaa", dataset=_dataset("ins-1"))
+        self._save("20261209_120001_bbbbbbbb", dataset=_dataset("ins-2"))
+        response = self._interpret(
+            ["20261209_120000_aaaaaaaa", "20261209_120001_bbbbbbbb"]
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "HISTORY_DATASET_MISMATCH")
+
+    def test_mixed_legacy_and_instance_mismatch(self) -> None:
+        self._save("20261209_120000_aaaaaaaa", dataset=_dataset("ins-1"))
+        self._save("20261209_120001_bbbbbbbb", dataset=_dataset(None))
+        response = self._interpret(
+            ["20261209_120000_aaaaaaaa", "20261209_120001_bbbbbbbb"]
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "HISTORY_DATASET_MISMATCH")
+
+    def test_same_instance_allowed(self) -> None:
+        self._save("20261209_120000_aaaaaaaa", dataset=_dataset("ins-1"))
+        self._save("20261209_120001_bbbbbbbb", dataset=_dataset("ins-1"))
+        with patch("api.history_interpret.llm_client.is_configured", return_value=True), patch(
+            "api.history_interpret.llm_client.load_config",
+            return_value={"model": "deepseek-chat"},
+        ), patch(
+            "api.history_interpret.llm_client.chat", return_value=INTERPRETATION
+        ):
+            response = self._interpret(
+                ["20261209_120000_aaaaaaaa", "20261209_120001_bbbbbbbb"]
+            )
+        self.assertEqual(response.status_code, 200, response.text)
 
     def test_ai_not_configured(self) -> None:
         self._save("20261209_120000_aaaaaaaa")

@@ -50,6 +50,20 @@ def _record(
     return payload
 
 
+def _dataset(
+    instance_id: str | None = None,
+    fingerprint: str = "fp-renewal",
+    a_summary: dict | None = None,
+) -> dict:
+    return {
+        "id": None,
+        "label": "续报模拟",
+        "fingerprint": fingerprint,
+        "instance_id": instance_id,
+        "a_summary": a_summary,
+    }
+
+
 class HistoryStoreTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -155,6 +169,78 @@ class HistoryStoreTest(unittest.TestCase):
 
     def test_get_missing_returns_none(self) -> None:
         self.assertIsNone(self.store.get("20261208_120000_deadbeef"))
+
+    def test_grouped_by_instance_and_legacy(self) -> None:
+        self.store.save(
+            _record("20261208_100000_aaaaaaaa", "2026-12-08T10:00:00", dataset=_dataset("ins-1"))
+        )
+        self.store.save(
+            _record("20261208_110000_bbbbbbbb", "2026-12-08T11:00:00", dataset=_dataset("ins-1"))
+        )
+        self.store.save(
+            _record("20261208_120000_cccccccc", "2026-12-08T12:00:00", dataset=_dataset("ins-2"))
+        )
+        self.store.save(
+            _record("20261208_090000_dddddddd", "2026-12-08T09:00:00", dataset=_dataset(None))
+        )
+        data = self.store.grouped()
+        self.assertEqual(data["total_groups"], 3)
+        self.assertEqual(data["total_records"], 4)
+        groups = data["groups"]
+        self.assertEqual(groups[0]["group_id"], "ins:ins-2")
+        self.assertFalse(groups[0]["legacy"])
+        self.assertEqual(groups[0]["count"], 1)
+        self.assertEqual(groups[1]["group_id"], "ins:ins-1")
+        self.assertEqual(groups[1]["count"], 2)
+        self.assertEqual(
+            [item["record_id"] for item in groups[1]["records"]],
+            ["20261208_110000_bbbbbbbb", "20261208_100000_aaaaaaaa"],
+        )
+        self.assertEqual(groups[2]["group_id"], "legacy:fp-renewal")
+        self.assertTrue(groups[2]["legacy"])
+        self.assertIsNone(groups[2]["dataset"]["instance_id"])
+
+    def test_grouped_pagination_by_group(self) -> None:
+        self.store.save(
+            _record("20261208_090000_aaaaaaaa", "2026-12-08T09:00:00", dataset=_dataset(None))
+        )
+        self.store.save(
+            _record("20261208_100000_bbbbbbbb", "2026-12-08T10:00:00", dataset=_dataset("ins-1"))
+        )
+        self.store.save(
+            _record("20261208_110000_cccccccc", "2026-12-08T11:00:00", dataset=_dataset("ins-2"))
+        )
+        first = self.store.grouped(limit=2, offset=0)
+        self.assertEqual(first["total_groups"], 3)
+        self.assertEqual(len(first["groups"]), 2)
+        second = self.store.grouped(limit=2, offset=2)
+        self.assertEqual(len(second["groups"]), 1)
+        self.assertEqual(second["groups"][0]["group_id"], "legacy:fp-renewal")
+
+    def test_grouped_empty(self) -> None:
+        data = self.store.grouped()
+        self.assertEqual(data["groups"], [])
+        self.assertEqual(data["total_groups"], 0)
+        self.assertEqual(data["total_records"], 0)
+
+    def test_grouped_legacy_same_fingerprint_merges(self) -> None:
+        self.store.save(
+            _record("20261208_100000_aaaaaaaa", "2026-12-08T10:00:00", dataset=_dataset(None))
+        )
+        self.store.save(
+            _record("20261208_110000_bbbbbbbb", "2026-12-08T11:00:00", dataset=_dataset(None))
+        )
+        data = self.store.grouped()
+        self.assertEqual(data["total_groups"], 1)
+        self.assertEqual(data["groups"][0]["group_id"], "legacy:fp-renewal")
+        self.assertEqual(data["groups"][0]["count"], 2)
+
+    def test_index_item_includes_instance_and_summary(self) -> None:
+        item = index_item(
+            _record(dataset=_dataset("ins-1", a_summary={"target": "renewed"}))
+        )
+        self.assertEqual(item["dataset"]["instance_id"], "ins-1")
+        self.assertEqual(item["dataset"]["a_summary"]["target"], "renewed")
 
     def test_generate_record_id(self) -> None:
         record_id = generate_record_id()

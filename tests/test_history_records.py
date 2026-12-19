@@ -59,10 +59,41 @@ class HistoryRecordsTest(unittest.TestCase):
         self.assertIn("样本比例", record["headline"])
         self.assertEqual(record["dataset"]["fingerprint"], "fp-renewal")
         self.assertEqual(record["dataset"]["label"], "renewal_demo_6000.csv")
+        self.assertIsNone(record["dataset"]["instance_id"])
+        self.assertIsNone(record["dataset"]["a_summary"])
         self.assertIn("panel_snapshot", record)
         self.assertTrue(record["evidence"]["available"])
         self.assertNotIn("raw_df", record)
         self.assertEqual(record["source"]["session_id"], "s1")
+
+    def test_build_record_with_instance_and_a_summary(self) -> None:
+        session = SimpleNamespace(
+            session_id="s1",
+            path=Path("renewal_demo_6000.csv"),
+            context=SimpleNamespace(
+                data_fingerprint="fp-renewal",
+                dataset_instance_id="ins-abc",
+                preprocess_config=SimpleNamespace(
+                    target="renewed",
+                    positive=1,
+                    type_overrides={"edu_level": "ordinal"},
+                    dedup_mode="drop",
+                    duplicate_id_column=None,
+                    sentinel_enabled=True,
+                    sentinel_codes=("-1", "-9"),
+                    sentinel_overrides={},
+                ),
+            ),
+        )
+        record = build_history_record(session, _summary(), "prop_one_group")
+        self.assertEqual(record["dataset"]["instance_id"], "ins-abc")
+        summary = record["dataset"]["a_summary"]
+        self.assertEqual(summary["target"], "renewed")
+        self.assertEqual(summary["positive"], "1")
+        self.assertEqual(summary["dedup_mode"], "drop")
+        self.assertTrue(summary["sentinel_enabled"])
+        self.assertEqual(summary["sentinel_codes_count"], 2)
+        self.assertEqual(summary["type_overrides_count"], 1)
 
     def test_build_missing_record_meta(self) -> None:
         summary = {

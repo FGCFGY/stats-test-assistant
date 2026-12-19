@@ -166,6 +166,15 @@ export function fetchHistory(limit = 50, offset = 0) {
   return request(`/api/history?${params.toString()}`);
 }
 
+export function fetchHistoryGroups(limit = 50, offset = 0) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+    grouped: "true",
+  });
+  return request(`/api/history?${params.toString()}`);
+}
+
 export function fetchHistoryRecord(recordId) {
   return request(`/api/history/${encodeURIComponent(recordId)}`);
 }

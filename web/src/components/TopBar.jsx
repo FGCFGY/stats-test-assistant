@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 
 import HistoryDrawer from "./HistoryDrawer.jsx";
+import useHoverTip from "./HoverTip.jsx";
 
 const BRAND_MARK = (
   <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -18,8 +19,40 @@ const BRAND_MARK = (
 
 const navClass = ({ isActive }) => `topnav-link${isActive ? " is-active" : ""}`;
 
+const NAV_TIPS = {
+  glossary: (
+    <>
+      <div className="hover-tip-kicker">导航 · 术语</div>
+      <h4>站内术语页</h4>
+      <p className="hover-tip-text">关键词速查，每个词条带百度百科链接。</p>
+    </>
+  ),
+  history: (
+    <>
+      <div className="hover-tip-kicker">导航 · 记录</div>
+      <h4>历史检验记录</h4>
+      <p className="hover-tip-text">按照数据源分组，可以调用 AI 模型对检验结果进行解读。</p>
+    </>
+  ),
+};
+
 export default function TopBar({ note, backTo, backLabel = "返回", data }) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const tip = useHoverTip();
+
+  function navTip(key, content) {
+    const options = {
+      content,
+      delay: 600,
+      progress: false,
+      width: 260,
+      placement: "below",
+    };
+    return {
+      onMouseEnter: (event) => tip.start(key, event.currentTarget, options),
+      onMouseLeave: tip.scheduleHide,
+    };
+  }
 
   return (
     <>
@@ -39,7 +72,12 @@ export default function TopBar({ note, backTo, backLabel = "返回", data }) {
               <span className="brand-name">统计慢镜头</span>
             </Link>
             <nav className="topnav" aria-label="站内导航">
-              <NavLink className={navClass} to="/glossary">
+              <NavLink
+                className={navClass}
+                to="/glossary"
+                {...navTip("nav_glossary", NAV_TIPS.glossary)}
+                onClick={tip.hide}
+              >
                 站内术语页
               </NavLink>
               <button
@@ -47,7 +85,11 @@ export default function TopBar({ note, backTo, backLabel = "返回", data }) {
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={historyOpen}
-                onClick={() => setHistoryOpen(true)}
+                {...navTip("nav_history", NAV_TIPS.history)}
+                onClick={() => {
+                  tip.hide();
+                  setHistoryOpen(true);
+                }}
               >
                 检验记录
               </button>
@@ -75,6 +117,7 @@ export default function TopBar({ note, backTo, backLabel = "返回", data }) {
         </div>
       </header>
       <HistoryDrawer open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      {tip.card}
     </>
   );
 }

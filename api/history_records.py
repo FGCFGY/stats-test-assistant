@@ -33,14 +33,47 @@ def _card_meta(card_id: str) -> dict:
     }
 
 
+def _a_summary(context: Any) -> dict | None:
+    config = getattr(context, "preprocess_config", None)
+    if config is None:
+        return None
+    target = getattr(config, "target", None)
+    if target in (None, ""):
+        return None
+    positive = getattr(config, "positive", None)
+    dedup_mode = str(getattr(config, "dedup_mode", "keep"))
+    duplicate_id_column = getattr(config, "duplicate_id_column", None)
+    sentinel_codes = getattr(config, "sentinel_codes", ()) or ()
+    if isinstance(sentinel_codes, str):
+        sentinel_codes_count = 1 if sentinel_codes else 0
+    else:
+        sentinel_codes_count = len(list(sentinel_codes))
+    type_overrides = getattr(config, "type_overrides", {}) or {}
+    return {
+        "target": str(target),
+        "positive": "" if positive is None else str(positive),
+        "dedup_mode": "drop" if dedup_mode in ("drop", "剔除重复行") else "keep",
+        "duplicate_id_column": (
+            None if duplicate_id_column is None else str(duplicate_id_column)
+        ),
+        "sentinel_enabled": bool(getattr(config, "sentinel_enabled", False)),
+        "sentinel_codes_count": sentinel_codes_count,
+        "type_overrides_count": len(type_overrides),
+    }
+
+
 def _dataset(session: Any) -> dict:
     path = getattr(session, "path", None)
     label = Path(path).name if path else "未命名数据"
-    fingerprint = getattr(getattr(session, "context", None), "data_fingerprint", "")
+    context = getattr(session, "context", None)
+    fingerprint = getattr(context, "data_fingerprint", "")
+    instance_id = getattr(context, "dataset_instance_id", "") or None
     return {
         "id": None,
         "label": label,
         "fingerprint": fingerprint,
+        "instance_id": instance_id,
+        "a_summary": _a_summary(context),
     }
 
 

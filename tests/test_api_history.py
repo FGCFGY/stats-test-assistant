@@ -83,6 +83,30 @@ class ApiHistoryTest(unittest.TestCase):
         self.assertEqual(len(second["items"]), 1)
         self.assertEqual(second["items"][0]["record_id"], "20261208_100000_aaaaaaaa")
 
+    def test_grouped_list(self) -> None:
+        base = {"id": None, "label": "续报模拟", "fingerprint": "fp-renewal"}
+        cases = (
+            ("20261208_090000_dddddddd", "2026-12-08T09:00:00", {}),
+            ("20261208_100000_aaaaaaaa", "2026-12-08T10:00:00", {"instance_id": "ins-1"}),
+            ("20261208_110000_bbbbbbbb", "2026-12-08T11:00:00", {"instance_id": "ins-1"}),
+            ("20261208_120000_cccccccc", "2026-12-08T12:00:00", {"instance_id": "ins-2"}),
+        )
+        for record_id, created_at, extra in cases:
+            self.store.save(
+                _record(record_id, created_at, dataset={**base, **extra})
+            )
+        response = self.client.get("/api/history?grouped=true")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()["data"]
+        self.assertEqual(data["total_groups"], 3)
+        self.assertEqual(data["total_records"], 4)
+        self.assertEqual(
+            [group["group_id"] for group in data["groups"]],
+            ["ins:ins-2", "ins:ins-1", "legacy:fp-renewal"],
+        )
+        self.assertEqual(data["groups"][1]["count"], 2)
+        self.assertTrue(data["groups"][2]["legacy"])
+
     def test_detail(self) -> None:
         record = _record("20261208_120000_abcd1234", "2026-12-08T12:00:00")
         self.store.save(record)
