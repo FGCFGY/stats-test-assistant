@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>统计慢镜头 · 产品功能流程图</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 640px; overflow: hidden; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 8% -10%, #e0f2fe 0%, transparent 60%),
+      radial-gradient(1000px 520px at 100% 0%, #ccfbf1 0%, transparent 55%),
+      #f6f8fb;
+    color: #0f172a;
+    padding: 44px 64px 34px;
+    display: flex;
+    flex-direction: column;
+  }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; letter-spacing: .04em; color: #0f766e; }
+  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: #0f766e; box-shadow: 0 0 0 6px rgba(15,118,110,.12); }
+  .pill { font-size: 14px; color: #0f766e; background: #ecfdf5; border: 1px solid #99f6e4; padding: 8px 14px; border-radius: 999px; }
+  h1 { margin: 18px 0 8px; font-size: 38px; line-height: 1.2; letter-spacing: -.02em; }
+  .sub { margin: 0; color: #64748b; font-size: 17px; }
+  .flow { display: flex; align-items: stretch; justify-content: space-between; margin-top: 34px; }
+  .card {
+    width: 256px; min-width: 256px; height: 300px;
+    background: rgba(255,255,255,.94);
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 20px 18px 18px;
+    box-shadow: 0 12px 30px rgba(15,23,42,.06);
+    display: flex; flex-direction: column;
+    position: relative; overflow: hidden;
+  }
+  .card:before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 4px; background: linear-gradient(90deg, #0f766e, #14b8a6); opacity: .9; }
+  .num { font-size: 13px; font-weight: 700; color: #0f766e; letter-spacing: .12em; }
+  .card h2 { margin: 10px 0 10px; font-size: 23px; line-height: 1.25; }
+  .card ul { margin: 0; padding-left: 0; list-style: none; color: #475569; font-size: 15px; line-height: 1.65; }
+  .card li { position: relative; padding-left: 16px; margin-top: 6px; }
+  .card li:before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: #94a3b8; }
+  .note { margin-top: auto; font-size: 13px; color: #0f766e; background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 8px; padding: 7px 10px; text-align: center; }
+  .arrow { width: 40px; min-width: 40px; display: flex; align-items: center; justify-content: center; }
+  .arrow .line { width: 24px; height: 2px; background: #94a3b8; position: relative; }
+  .arrow .line:after { content: ""; position: absolute; right: -1px; top: -4px; border-left: 7px solid #94a3b8; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  .footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; color: #64748b; font-size: 14px; }
+  .boundary { display: flex; align-items: center; gap: 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; }
+  .boundary b { color: #0f172a; }
+  .boundary .key { color: #0f766e; font-weight: 700; }
+  .url { color: #94a3b8; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand"><span class="dot"></span>统计慢镜头</div>
+    <div class="pill">浏览器打开即用 · 无需安装</div>
+  </div>
+  <h1>一次完整分析，从一份 CSV 到一个可复现的证据包</h1>
+  <p class="sub">用户只需要回答“我关心什么问题”；方法选择、前提检查、结果边界交给确定性代码。</p>
+
+  <div class="flow">
+    <div class="card">
+      <div class="num">01</div>
+      <h2>首页</h2>
+      <ul>
+        <li>载入教学示例数据</li>
+        <li>或上传单表 CSV</li>
+        <li>先试再决定是否用自己的数据</li>
+      </ul>
+      <div class="note">先试再决定</div>
+    </div>
+    <div class="arrow"><div class="line"></div></div>
+
+    <div class="card">
+      <div class="num">02</div>
+      <h2>数据与口径</h2>
+      <ul>
+        <li>类型判定 · 行级去重</li>
+        <li>全局 / 列级哨兵码</li>
+        <li>目标列与正类</li>
+      </ul>
+      <div class="note">口径一变，结果重置</div>
+    </div>
+    <div class="arrow"><div class="line"></div></div>
+
+    <div class="card">
+      <div class="num">03</div>
+      <h2>选择意图</h2>
+      <ul>
+        <li>比较：两组均值差异</li>
+        <li>关系：两变量相关</li>
+        <li>比例与风险 / 数据质量</li>
+      </ul>
+      <div class="note">只回答关心什么</div>
+    </div>
+    <div class="arrow"><div class="line"></div></div>
+
+    <div class="card">
+      <div class="num">04</div>
+      <h2>变量与方案</h2>
+      <ul>
+        <li>选择变量</li>
+        <li>方法 · 原假设 · B 值</li>
+        <li>前提检查与警示</li>
+      </ul>
+      <div class="note">AI 白名单内选方法</div>
+    </div>
+    <div class="arrow"><div class="line"></div></div>
+
+    <div class="card">
+      <div class="num">05</div>
+      <h2>开始计算</h2>
+      <ul>
+        <li>真实进度条</li>
+        <li>置换 / Bootstrap 次数</li>
+        <li>不掩盖等待过程</li>
+      </ul>
+      <div class="note">真实进度，不造假</div>
+    </div>
+    <div class="arrow"><div class="line"></div></div>
+
+    <div class="card">
+      <div class="num">06</div>
+      <h2>结果与证据</h2>
+      <ul>
+        <li>6 类结果块</li>
+        <li>稳健性面板</li>
+        <li>证据包 · 历史记录</li>
+      </ul>
+      <div class="note">可复现、可追溯</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="boundary"><b>AI 边界</b><span>数字由<span class="key">确定性代码</span>计算 · AI 只选方法与写带事实 ID 的解释</span></div>
+    <div class="url">http://47.95.113.182/</div>
+  </div>
+</body>
+</html>
