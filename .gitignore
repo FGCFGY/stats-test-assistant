@@ -12,3 +12,8 @@ design/
 node_modules/
 .screenshots/
 
+# 大体积演示视频/动图不入库（GitHub 单文件上限 100MB）
+交付与部署/演示视频/
+交付与部署/**/*.mp4
+交付与部署/**/*.gif
+
